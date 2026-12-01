@@ -6,7 +6,6 @@ Localized strings displayed by the device.
 */
 
 DeviceName = "SpeakerRouter";
-InputStreamName = "SpeakerRouter Relay Input";
 OutputStreamName = "SpeakerRouter System Output";
 ManufacturerName = "SpeakerRouter";
 MasterElementName = "Master";

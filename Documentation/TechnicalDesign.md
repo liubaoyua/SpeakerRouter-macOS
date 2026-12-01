@@ -24,14 +24,12 @@ microphone-capture path.
 
 ### SpeakerRouterHAL.driver
 
-A minimal C `AudioServerPlugIn` based on Apple's current virtual-device sample.
-It keeps the sample driver's established full-duplex object model for HAL
-compatibility, with two-channel 32-bit floating-point streams at 44.1 and 48 kHz
-plus primary volume and mute controls. The input stream is inert and returns
-silence; SpeakerRouterApp never opens it. The output callback writes the system
+A minimal C `AudioServerPlugIn` based on Apple's virtual-device sample. It
+exposes a single stereo 32-bit floating-point output stream at 44.1 and 48 kHz
+with primary volume and mute controls. The output callback writes the system
 mix into a single-producer/single-consumer ring in a shared memory mapping
 created by the app. A declared `CFString` custom device property carries a
-one-time random mapping token to the remote driver service; the app unlinks the
+one-time random mapping token to the remote driver service. The app unlinks the
 name after the driver maps it.
 
 `ProcessOutput` applies each client's gain in place before HAL mixes the

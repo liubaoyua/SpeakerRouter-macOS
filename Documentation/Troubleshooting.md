@@ -45,7 +45,7 @@ If the shortcut opens the AirPods microphone, macOS can interrupt stereo
 playback while switching to or from the Bluetooth hands-free mode. Keep AirPods
 as the output and choose a separate microphone in the recording app or in
 System Settings > Sound > Input. Close the Sound settings before testing again.
-SpeakerRouter's virtual input supplies silence and cannot be used for recording.
+SpeakerRouterHAL 0.6.2 appears only in the output device list.
 
 To check a screenshot or another shortcut that only plays a sound, finish any
 voice input first, wait for stereo playback to return, then trigger the shortcut

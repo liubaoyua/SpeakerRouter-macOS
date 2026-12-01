@@ -4,6 +4,9 @@ All notable changes are documented in this file.
 
 ## Unreleased
 
+- Expose SpeakerRouter as an output-only device in macOS Sound settings.
+  Requires a driver update.
+
 - Add per-app volume, mute, and reset in the menu. Apply 0–200% gain before mixing,
   remember settings by application bundle ID, and protect the physical output
   from peaks when boosted apps play together. Requires a driver update.

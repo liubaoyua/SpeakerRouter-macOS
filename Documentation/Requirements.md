@@ -48,6 +48,7 @@ by the system.
 - Sleeping, waking, and Core Audio service restarts recover without rapid route
   reconstruction or a loud transient.
 - Quitting or crashing the app leaves macOS with a usable physical output.
+- The virtual device appears only in the sound output device list.
 - Normal operation does not request microphone permission or show the recording
   indicator.
 - Long playback through a wireless output remains bounded in latency; pausing

@@ -26,8 +26,7 @@ Thanks for helping improve SpeakerRouter.
   explicit user action or a meaningful device change.
 - Restore a known physical output before stopping or replacing the virtual
   driver whenever possible.
-- Never open the virtual input stream from SpeakerRouterApp. Shared memory is the
-  supported transport for the system mix.
+- Keep the virtual device output-only. Use shared memory to transfer the system mix.
 - Changes to the shared-memory header require a protocol-version bump and a
   matching App and driver update.
 

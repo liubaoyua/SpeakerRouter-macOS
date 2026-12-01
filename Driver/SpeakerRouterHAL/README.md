@@ -8,8 +8,7 @@ Changes for SpeakerRouter:
 - unique bundle, box, model, and device identifiers;
 - SpeakerRouter product and localized device names;
 - safe default output volume with a 0 dB maximum;
-- the sample driver's established full-duplex object model, with an inert input
-  stream retained for HAL compatibility;
+- an output-only virtual device with master volume and mute controls;
 - a declared `CFString` custom property and private shared-memory stereo ring
   that transfer the HAL output mix without the app opening an input device;
 - physical-destination presentation latency supplied by the app and exposed

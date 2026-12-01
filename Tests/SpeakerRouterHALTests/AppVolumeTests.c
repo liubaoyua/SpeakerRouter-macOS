@@ -7,12 +7,80 @@
 #include "SRAppVolume.h"
 #include "SRSharedAudioTransport.h"
 
-enum { kDevice = 3, kOutputStream = 8, kFrames = 8192 };
+enum { kDevice = 3, kOutputStream = 8, kOutputVolume = 9, kOutputMute = 10, kFrames = 8192 };
 static AudioServerPlugInDriverRef driver;
 static const AudioServerPlugInIOCycleInfo cycle;
 static const AudioObjectPropertyAddress volumeAddress = {
     SRAppVolumePropertySelector, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain
 };
+
+static void expectDeviceObjects(AudioObjectPropertySelector selector, AudioObjectPropertyScope scope,
+    const AudioObjectID* expected, UInt32 count) {
+    const AudioObjectPropertyAddress address = { selector, scope, kAudioObjectPropertyElementMain };
+    UInt32 size = 0;
+    assert((*driver)->HasProperty(driver, kDevice, 0, &address));
+    assert((*driver)->GetPropertyDataSize(driver, kDevice, 0, &address, 0, NULL, &size) == noErr);
+    assert(size == count * sizeof(AudioObjectID));
+
+    AudioObjectID objects[4] = { 0 };
+    assert((*driver)->GetPropertyData(driver, kDevice, 0, &address, 0, NULL,
+        sizeof(objects), &size, objects) == noErr);
+    assert(size == count * sizeof(AudioObjectID));
+    for (UInt32 index = 0; index < count; index++) {
+        assert(objects[index] == expected[index]);
+    }
+    assert(objects[count] == 0);
+    if (count == 0) {
+        assert((*driver)->GetPropertyData(driver, kDevice, 0, &address, 0, NULL, 0, &size, objects) == noErr);
+        assert(size == 0);
+    }
+}
+
+static void verifyOutputOnlyDevice(void) {
+    const AudioObjectID owned[] = { kOutputStream, kOutputVolume, kOutputMute };
+    const AudioObjectID controls[] = { kOutputVolume, kOutputMute };
+    const AudioObjectPropertyScope playbackScopes[] = { kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyScopeOutput };
+    for (size_t index = 0; index < sizeof(playbackScopes) / sizeof(playbackScopes[0]); index++) {
+        expectDeviceObjects(kAudioDevicePropertyStreams, playbackScopes[index], owned, 1);
+        expectDeviceObjects(kAudioObjectPropertyOwnedObjects, playbackScopes[index], owned, 3);
+        expectDeviceObjects(kAudioObjectPropertyControlList, playbackScopes[index], controls, 2);
+    }
+    expectDeviceObjects(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput, NULL, 0);
+    expectDeviceObjects(kAudioObjectPropertyOwnedObjects, kAudioObjectPropertyScopeInput, NULL, 0);
+    expectDeviceObjects(kAudioObjectPropertyControlList, kAudioObjectPropertyScopeInput, NULL, 0);
+
+    AudioObjectPropertyAddress address = {
+        kAudioDevicePropertyDeviceCanBeDefaultDevice, kAudioObjectPropertyScopeInput, kAudioObjectPropertyElementMain
+    };
+    UInt32 value = 1, size = 0;
+    assert((*driver)->GetPropertyData(driver, kDevice, 0, &address, 0, NULL, sizeof(value), &size, &value) == noErr);
+    assert(size == sizeof(value) && value == 0);
+    address.mScope = kAudioObjectPropertyScopeOutput;
+    assert((*driver)->GetPropertyData(driver, kDevice, 0, &address, 0, NULL, sizeof(value), &size, &value) == noErr);
+    assert(size == sizeof(value) && value == 1);
+    address.mSelector = kAudioDevicePropertyDeviceCanBeDefaultSystemDevice;
+    assert((*driver)->GetPropertyData(driver, kDevice, 0, &address, 0, NULL, sizeof(value), &size, &value) == noErr);
+    assert(size == sizeof(value) && value == 1);
+
+    // Core Audio also reads device-wide eligibility while registering the device.
+    address.mScope = kAudioObjectPropertyScopeGlobal;
+    const AudioObjectPropertySelector defaultSelectors[] = {
+        kAudioDevicePropertyDeviceCanBeDefaultDevice, kAudioDevicePropertyDeviceCanBeDefaultSystemDevice
+    };
+    for (size_t index = 0; index < sizeof(defaultSelectors) / sizeof(defaultSelectors[0]); index++) {
+        address.mSelector = defaultSelectors[index];
+        assert((*driver)->GetPropertyDataSize(driver, kDevice, 0, &address, 0, NULL, &size) == noErr);
+        assert(size == sizeof(value));
+        assert((*driver)->GetPropertyData(driver, kDevice, 0, &address, 0, NULL,
+            sizeof(value), &size, &value) == noErr);
+        assert(size == sizeof(value) && value == 1);
+    }
+
+    Boolean supported = true, inPlace = false;
+    assert((*driver)->WillDoIOOperation(driver, kDevice, 0, kAudioServerPlugInIOOperationReadInput,
+        &supported, &inPlace) == noErr);
+    assert(!supported);
+}
 
 static CFDictionaryRef copyClient(pid_t pid) {
     CFArrayRef snapshot = NULL;
@@ -75,6 +143,7 @@ int main(int argc, char** argv) {
     assert(create);
     driver = create(NULL, kAudioServerPlugInTypeUUID);
     assert(driver);
+    verifyOutputOnlyDevice();
 
     // Mimic two WKWebViews. They share a helper bundle ID but must never share gain.
     AudioServerPlugInClientInfo first = { 1, 101, true, CFSTR("com.apple.WebKit.WebContent") };
@@ -167,6 +236,6 @@ int main(int argc, char** argv) {
     SRSharedAudioTransportDestroy(transport);
     CFRelease(firstClient);
     CFRelease(secondClient);
-    puts("PASS: two-client gain isolation, mute/reset, 8192-frame relay, peak protection, and client reuse");
+    puts("PASS: output-only device, two-client gain isolation, mute/reset, 8192-frame relay, peak protection, and client reuse");
     return 0;
 }

@@ -90,13 +90,10 @@ A minimal user-space driver.
 //	- a device
 //		- supports 44100 and 48000 sample rates
 //		- provides a rate scalar of 1.0 via hard coding
-//	- a single inert input stream retained for HAL object-model compatibility
-//		- supports 2 channels of 32 bit float LPCM silence
 //	- a single output stream
 //		- supports 2 channels of 32 bit float LPCM samples
 //		- writes into the app's shared-memory ring buffer
 //	- controls
-//		- master input volume and mute, retained for object-model compatibility
 //		- master output volume
 //		- master output mute
 
@@ -112,10 +109,6 @@ enum
 	kObjectID_PlugIn					= kAudioObjectPlugInObject,
 	kObjectID_Box						= 2,
 	kObjectID_Device					= 3,
-	kObjectID_Stream_Input				= 4,
-	kObjectID_Volume_Input_Master		= 5,
-	kObjectID_Mute_Input_Master			= 6,
-	kObjectID_DataSource_Input_Master	= 7,
 	kObjectID_Stream_Output				= 8,
 	kObjectID_Volume_Output_Master		= 9,
 	kObjectID_Mute_Output_Master		= 10,
@@ -201,20 +194,16 @@ static void NullAudio_CleanupRetiredSharedAudioMappings(void)
 	}
 }
 
-static bool									gStream_Input_IsActive			= true;
 static bool									gStream_Output_IsActive			= true;
 
 static const Float32						kVolume_MinDB					= -96.0;
 static const Float32						kVolume_MaxDB					= 0.0;
-static Float32								gVolume_Input_Master_Value		= 1.0;
 static Float32								gVolume_Output_Master_Value		= 0.3;
 
-static bool									gMute_Input_Master_Value		= false;
 static bool									gMute_Output_Master_Value		= false;
 
 static const UInt32							kDataSource_NumberItems			= 4;
 #define										kDataSource_ItemNamePattern		"Data Source Item %d"
-static UInt32								gDataSource_Input_Master_Value	= 0;
 static UInt32								gDataSource_Output_Master_Value	= 0;
 static UInt32								gDataDestination_PlayThru_Master_Value	= 0;
 
@@ -658,17 +647,13 @@ static Boolean	NullAudio_HasProperty(AudioServerPlugInDriverRef inDriver, AudioO
 		case kObjectID_Device:
 			theAnswer = NullAudio_HasDeviceProperty(inDriver, inObjectID, inClientProcessID, inAddress);
 			break;
-		
-		case kObjectID_Stream_Input:
+
 		case kObjectID_Stream_Output:
 			theAnswer = NullAudio_HasStreamProperty(inDriver, inObjectID, inClientProcessID, inAddress);
 			break;
-		
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
-		case kObjectID_Mute_Input_Master:
 		case kObjectID_Mute_Output_Master:
-		case kObjectID_DataSource_Input_Master:
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			theAnswer = NullAudio_HasControlProperty(inDriver, inObjectID, inClientProcessID, inAddress);
@@ -708,17 +693,13 @@ static OSStatus	NullAudio_IsPropertySettable(AudioServerPlugInDriverRef inDriver
 		case kObjectID_Device:
 			theAnswer = NullAudio_IsDevicePropertySettable(inDriver, inObjectID, inClientProcessID, inAddress, outIsSettable);
 			break;
-		
-		case kObjectID_Stream_Input:
+
 		case kObjectID_Stream_Output:
 			theAnswer = NullAudio_IsStreamPropertySettable(inDriver, inObjectID, inClientProcessID, inAddress, outIsSettable);
 			break;
-		
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
-		case kObjectID_Mute_Input_Master:
 		case kObjectID_Mute_Output_Master:
-		case kObjectID_DataSource_Input_Master:
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			theAnswer = NullAudio_IsControlPropertySettable(inDriver, inObjectID, inClientProcessID, inAddress, outIsSettable);
@@ -761,17 +742,13 @@ static OSStatus	NullAudio_GetPropertyDataSize(AudioServerPlugInDriverRef inDrive
 		case kObjectID_Device:
 			theAnswer = NullAudio_GetDevicePropertyDataSize(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, outDataSize);
 			break;
-		
-		case kObjectID_Stream_Input:
+
 		case kObjectID_Stream_Output:
 			theAnswer = NullAudio_GetStreamPropertyDataSize(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, outDataSize);
 			break;
-		
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
-		case kObjectID_Mute_Input_Master:
 		case kObjectID_Mute_Output_Master:
-		case kObjectID_DataSource_Input_Master:
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			theAnswer = NullAudio_GetControlPropertyDataSize(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, outDataSize);
@@ -815,17 +792,13 @@ static OSStatus	NullAudio_GetPropertyData(AudioServerPlugInDriverRef inDriver, A
 		case kObjectID_Device:
 			theAnswer = NullAudio_GetDevicePropertyData(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, inDataSize, outDataSize, outData);
 			break;
-		
-		case kObjectID_Stream_Input:
+
 		case kObjectID_Stream_Output:
 			theAnswer = NullAudio_GetStreamPropertyData(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, inDataSize, outDataSize, outData);
 			break;
-		
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
-		case kObjectID_Mute_Input_Master:
 		case kObjectID_Mute_Output_Master:
-		case kObjectID_DataSource_Input_Master:
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			theAnswer = NullAudio_GetControlPropertyData(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, inDataSize, outDataSize, outData);
@@ -867,17 +840,13 @@ static OSStatus	NullAudio_SetPropertyData(AudioServerPlugInDriverRef inDriver, A
 		case kObjectID_Device:
 			theAnswer = NullAudio_SetDevicePropertyData(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, inDataSize, inData, &theNumberPropertiesChanged, theChangedAddresses);
 			break;
-		
-		case kObjectID_Stream_Input:
+
 		case kObjectID_Stream_Output:
 			theAnswer = NullAudio_SetStreamPropertyData(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, inDataSize, inData, &theNumberPropertiesChanged, theChangedAddresses);
 			break;
-		
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
-		case kObjectID_Mute_Input_Master:
 		case kObjectID_Mute_Output_Master:
-		case kObjectID_DataSource_Input_Master:
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			theAnswer = NullAudio_SetControlPropertyData(inDriver, inObjectID, inClientProcessID, inAddress, inQualifierDataSize, inQualifierData, inDataSize, inData, &theNumberPropertiesChanged, theChangedAddresses);
@@ -1822,6 +1791,40 @@ Done:
 
 #pragma mark Device Property Operations
 
+static const AudioObjectID* NullAudio_GetDeviceObjectList(const AudioObjectPropertyAddress* inAddress, UInt32* outSize)
+{
+	static const AudioObjectID theOwnedObjects[] = {
+		kObjectID_Stream_Output, kObjectID_Volume_Output_Master, kObjectID_Mute_Output_Master
+	};
+	static const AudioObjectID theStreams[] = { kObjectID_Stream_Output };
+	static const AudioObjectID theControls[] = { kObjectID_Volume_Output_Master, kObjectID_Mute_Output_Master };
+
+	// The input scope is queryable, with no objects to enumerate.
+	*outSize = 0;
+	if(inAddress->mScope == kAudioObjectPropertyScopeInput)
+	{
+		return NULL;
+	}
+
+	switch(inAddress->mSelector)
+	{
+		case kAudioObjectPropertyOwnedObjects:
+			*outSize = sizeof(theOwnedObjects);
+			return theOwnedObjects;
+
+		case kAudioDevicePropertyStreams:
+			*outSize = sizeof(theStreams);
+			return theStreams;
+
+		case kAudioObjectPropertyControlList:
+			*outSize = sizeof(theControls);
+			return theControls;
+
+		default:
+			return NULL;
+	}
+}
+
 static Boolean	NullAudio_HasDeviceProperty(AudioServerPlugInDriverRef inDriver, AudioObjectID inObjectID, pid_t inClientProcessID, const AudioObjectPropertyAddress* inAddress)
 {
 	//	This method returns whether or not the given object has the given property.
@@ -1846,7 +1849,6 @@ static Boolean	NullAudio_HasDeviceProperty(AudioServerPlugInDriverRef inDriver, 
 		case kAudioObjectPropertyOwner:
 		case kAudioObjectPropertyName:
 		case kAudioObjectPropertyManufacturer:
-		case kAudioObjectPropertyOwnedObjects:
 		case kAudioObjectPropertyCustomPropertyInfoList:
 		case kAudioDevicePropertyDeviceUID:
 		case kAudioDevicePropertyModelUID:
@@ -1855,25 +1857,32 @@ static Boolean	NullAudio_HasDeviceProperty(AudioServerPlugInDriverRef inDriver, 
 		case kAudioDevicePropertyClockDomain:
 		case kAudioDevicePropertyDeviceIsAlive:
 		case kAudioDevicePropertyDeviceIsRunning:
-		case kAudioObjectPropertyControlList:
 		case kAudioDevicePropertyNominalSampleRate:
 		case kAudioDevicePropertyAvailableNominalSampleRates:
 		case kAudioDevicePropertyIsHidden:
 		case kAudioDevicePropertyZeroTimeStampPeriod:
 		case kAudioDevicePropertyIcon:
-		case kAudioDevicePropertyStreams:
 		case SRAppVolumePropertySelector:
 		case SRSharedAudioTransportPropertySelector:
 			theAnswer = true;
 			break;
 			
+		case kAudioObjectPropertyOwnedObjects:
+		case kAudioDevicePropertyStreams:
+		case kAudioObjectPropertyControlList:
+			theAnswer = inAddress->mScope == kAudioObjectPropertyScopeGlobal ||
+				inAddress->mScope == kAudioObjectPropertyScopeInput ||
+				inAddress->mScope == kAudioObjectPropertyScopeOutput;
+			break;
+
 		case kAudioDevicePropertyDeviceCanBeDefaultDevice:
 		case kAudioDevicePropertyDeviceCanBeDefaultSystemDevice:
 		case kAudioDevicePropertyLatency:
 		case kAudioDevicePropertySafetyOffset:
 		case kAudioDevicePropertyPreferredChannelsForStereo:
 		case kAudioDevicePropertyPreferredChannelLayout:
-			theAnswer = (inAddress->mScope == kAudioObjectPropertyScopeInput) || (inAddress->mScope == kAudioObjectPropertyScopeOutput);
+			theAnswer = inAddress->mScope == kAudioObjectPropertyScopeInput ||
+				inAddress->mScope == kAudioObjectPropertyScopeOutput;
 			break;
 		
 		case kAudioObjectPropertyElementName:
@@ -1889,7 +1898,7 @@ static OSStatus	NullAudio_IsDevicePropertySettable(AudioServerPlugInDriverRef in
 {
 	//	This method returns whether or not the given property on the object can have its value
 	//	changed.
-	
+
 	#pragma unused(inClientProcessID)
 	
 	//	declare the local variables
@@ -1996,20 +2005,9 @@ static OSStatus	NullAudio_GetDevicePropertyDataSize(AudioServerPlugInDriverRef i
 			break;
 			
 		case kAudioObjectPropertyOwnedObjects:
-			switch(inAddress->mScope)
-			{
-				case kAudioObjectPropertyScopeGlobal:
-					*outDataSize = 6 * sizeof(AudioObjectID);
-					break;
-					
-				case kAudioObjectPropertyScopeInput:
-					*outDataSize = 3 * sizeof(AudioObjectID);
-					break;
-					
-				case kAudioObjectPropertyScopeOutput:
-					*outDataSize = 3 * sizeof(AudioObjectID);
-					break;
-			};
+		case kAudioDevicePropertyStreams:
+		case kAudioObjectPropertyControlList:
+			NullAudio_GetDeviceObjectList(inAddress, outDataSize);
 			break;
 
 		case kAudioObjectPropertyCustomPropertyInfoList:
@@ -2054,27 +2052,6 @@ static OSStatus	NullAudio_GetDevicePropertyDataSize(AudioServerPlugInDriverRef i
 
 		case kAudioDevicePropertyLatency:
 			*outDataSize = sizeof(UInt32);
-			break;
-
-		case kAudioDevicePropertyStreams:
-			switch(inAddress->mScope)
-			{
-				case kAudioObjectPropertyScopeGlobal:
-					*outDataSize = 2 * sizeof(AudioObjectID);
-					break;
-					
-				case kAudioObjectPropertyScopeInput:
-					*outDataSize = sizeof(AudioObjectID);
-					break;
-					
-				case kAudioObjectPropertyScopeOutput:
-					*outDataSize = 1 * sizeof(AudioObjectID);
-					break;
-			};
-			break;
-
-		case kAudioObjectPropertyControlList:
-			*outDataSize = 4 * sizeof(AudioObjectID);
 			break;
 
 		case kAudioDevicePropertySafetyOffset:
@@ -2142,6 +2119,8 @@ static OSStatus	NullAudio_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
 	FailWithAction(outData == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_GetDevicePropertyData: no place to put the return value");
 	FailWithAction(inObjectID != kObjectID_Device, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_GetDevicePropertyData: not the device object");
 	
+	// Core Audio can read device metadata in the global scope during registration.
+	// Handle known selectors here independently of their directional HasProperty result.
 	//	Note that for each object, this driver implements all the required properties plus a few
 	//	extras that are useful but not required.
 	//
@@ -2210,76 +2189,19 @@ static OSStatus	NullAudio_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
 			break;
 			
 		case kAudioObjectPropertyOwnedObjects:
-			//	Calculate the number of items that have been requested. Note that this
-			//	number is allowed to be smaller than the actual size of the list. In such
-			//	case, only that number of items will be returned
-			theNumberItemsToFetch = inDataSize / sizeof(AudioObjectID);
-			
-			//	The device owns its streams and controls. Note that what is returned here
-			//	depends on the scope requested.
-			switch(inAddress->mScope)
+		case kAudioDevicePropertyStreams:
+		case kAudioObjectPropertyControlList:
+		{
+			UInt32 theListSize;
+			const AudioObjectID* theObjects = NullAudio_GetDeviceObjectList(inAddress, &theListSize);
+			UInt32 theRequestedSize = (inDataSize / sizeof(AudioObjectID)) * sizeof(AudioObjectID);
+			*outDataSize = theRequestedSize < theListSize ? theRequestedSize : theListSize;
+			if(*outDataSize > 0)
 			{
-				case kAudioObjectPropertyScopeGlobal:
-					{
-						const AudioObjectID theObjects[] = {
-							kObjectID_Stream_Input,
-							kObjectID_Volume_Input_Master,
-							kObjectID_Mute_Input_Master,
-							kObjectID_Stream_Output,
-							kObjectID_Volume_Output_Master,
-							kObjectID_Mute_Output_Master
-						};
-						if(theNumberItemsToFetch > 6)
-						{
-							theNumberItemsToFetch = 6;
-						}
-						for(theItemIndex = 0; theItemIndex < theNumberItemsToFetch; ++theItemIndex)
-						{
-							((AudioObjectID*)outData)[theItemIndex] = theObjects[theItemIndex];
-						}
-					}
-					break;
-					
-				case kAudioObjectPropertyScopeInput:
-					{
-						const AudioObjectID theObjects[] = {
-							kObjectID_Stream_Input,
-							kObjectID_Volume_Input_Master,
-							kObjectID_Mute_Input_Master
-						};
-						if(theNumberItemsToFetch > 3)
-						{
-							theNumberItemsToFetch = 3;
-						}
-						for(theItemIndex = 0; theItemIndex < theNumberItemsToFetch; ++theItemIndex)
-						{
-							((AudioObjectID*)outData)[theItemIndex] = theObjects[theItemIndex];
-						}
-					}
-					break;
-					
-				case kAudioObjectPropertyScopeOutput:
-					{
-						const AudioObjectID theObjects[] = {
-							kObjectID_Stream_Output,
-							kObjectID_Volume_Output_Master,
-							kObjectID_Mute_Output_Master
-						};
-						if(theNumberItemsToFetch > 3)
-						{
-							theNumberItemsToFetch = 3;
-						}
-						for(theItemIndex = 0; theItemIndex < theNumberItemsToFetch; ++theItemIndex)
-						{
-							((AudioObjectID*)outData)[theItemIndex] = theObjects[theItemIndex];
-						}
-					}
-					break;
-			};
-			
-			//	report how much we wrote
-			*outDataSize = theNumberItemsToFetch * sizeof(AudioObjectID);
+				memcpy(outData, theObjects, *outDataSize);
+			}
 			break;
+		}
 
 		case kAudioObjectPropertyCustomPropertyInfoList:
 		{
@@ -2384,12 +2306,9 @@ static OSStatus	NullAudio_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
 			break;
 
 		case kAudioDevicePropertyDeviceCanBeDefaultDevice:
-			//	This property returns whether or not the device wants to be able to be the
-			//	default device for content. This is the device that iTunes and QuickTime
-			//	will use to play their content on and FaceTime will use as it's microhphone.
-			//	Nearly all devices should allow for this.
+			// The virtual device is eligible as a default output.
 			FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetDevicePropertyData: not enough space for the return value of kAudioDevicePropertyDeviceCanBeDefaultDevice for the device");
-			*((UInt32*)outData) = 1;
+			*((UInt32*)outData) = inAddress->mScope != kAudioObjectPropertyScopeInput ? 1 : 0;
 			*outDataSize = sizeof(UInt32);
 			break;
 
@@ -2413,93 +2332,8 @@ static OSStatus	NullAudio_GetDevicePropertyData(AudioServerPlugInDriverRef inDri
 			*outDataSize = sizeof(UInt32);
 			break;
 
-		case kAudioDevicePropertyStreams:
-			//	Calculate the number of items that have been requested. Note that this
-			//	number is allowed to be smaller than the actual size of the list. In such
-			//	case, only that number of items will be returned
-			theNumberItemsToFetch = inDataSize / sizeof(AudioObjectID);
-			
-			//	Note that what is returned here depends on the scope requested.
-			switch(inAddress->mScope)
-			{
-				case kAudioObjectPropertyScopeGlobal:
-					//	global scope means return both streams
-					if(theNumberItemsToFetch > 2)
-					{
-						theNumberItemsToFetch = 2;
-					}
-					
-					if(theNumberItemsToFetch > 0)
-					{
-						((AudioObjectID*)outData)[0] = kObjectID_Stream_Input;
-					}
-					if(theNumberItemsToFetch > 1)
-					{
-						((AudioObjectID*)outData)[1] = kObjectID_Stream_Output;
-					}
-					break;
-					
-				case kAudioObjectPropertyScopeInput:
-					if(theNumberItemsToFetch > 1)
-					{
-						theNumberItemsToFetch = 1;
-					}
-					if(theNumberItemsToFetch > 0)
-					{
-						((AudioObjectID*)outData)[0] = kObjectID_Stream_Input;
-					}
-					break;
-					
-				case kAudioObjectPropertyScopeOutput:
-					//	output scope means just the objects on the output side
-					if(theNumberItemsToFetch > 1)
-					{
-						theNumberItemsToFetch = 1;
-					}
-					
-					//	fill out the list with as many objects as requested
-					if(theNumberItemsToFetch > 0)
-					{
-						((AudioObjectID*)outData)[0] = kObjectID_Stream_Output;
-					}
-					break;
-			};
-			
-			//	report how much we wrote
-			*outDataSize = theNumberItemsToFetch * sizeof(AudioObjectID);
-			break;
-
-		case kAudioObjectPropertyControlList:
-			//	Calculate the number of items that have been requested. Note that this
-			//	number is allowed to be smaller than the actual size of the list. In such
-			//	case, only that number of items will be returned
-			theNumberItemsToFetch = inDataSize / sizeof(AudioObjectID);
-			if(theNumberItemsToFetch > 4)
-			{
-				theNumberItemsToFetch = 4;
-			}
-			
-			//	Expose only controls used by SpeakerRouter. The sample driver's selector
-			//	controls appear as fake devices in macOS Sound settings.
-			for(theItemIndex = 0; theItemIndex < theNumberItemsToFetch; ++theItemIndex)
-			{
-				if(theItemIndex < 2)
-				{
-					((AudioObjectID*)outData)[theItemIndex] = kObjectID_Volume_Input_Master + theItemIndex;
-				}
-				else
-				{
-					((AudioObjectID*)outData)[theItemIndex] = kObjectID_Volume_Output_Master + (theItemIndex - 2);
-				}
-			}
-			
-			//	report how much we wrote
-			*outDataSize = theNumberItemsToFetch * sizeof(AudioObjectID);
-			break;
-
 		case kAudioDevicePropertySafetyOffset:
-			//	This property returns the how close to now the HAL can read and write. For
-			//	this, device, the value is 0 due to the fact that it always vends silence.
+			// The shared-memory writer needs no additional HAL safety offset.
 			FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetDevicePropertyData: not enough space for the return value of kAudioDevicePropertySafetyOffset for the device");
 			*((UInt32*)outData) = 0;
 			*outDataSize = sizeof(UInt32);
@@ -2738,7 +2572,7 @@ static Boolean	NullAudio_HasStreamProperty(AudioServerPlugInDriverRef inDriver, 
 	//	check the arguments
 	FailIf(inDriver != gAudioServerPlugInDriverRef, Done, "NullAudio_HasStreamProperty: bad driver reference");
 	FailIf(inAddress == NULL, Done, "NullAudio_HasStreamProperty: no address");
-	FailIf((inObjectID != kObjectID_Stream_Input) && (inObjectID != kObjectID_Stream_Output), Done, "NullAudio_HasStreamProperty: not a stream object");
+	FailIf(inObjectID != kObjectID_Stream_Output, Done, "NullAudio_HasStreamProperty: not a stream object");
 	
 	//	Note that for each object, this driver implements all the required properties plus a few
 	//	extras that are useful but not required. There is more detailed commentary about each
@@ -2781,7 +2615,7 @@ static OSStatus	NullAudio_IsStreamPropertySettable(AudioServerPlugInDriverRef in
 	FailWithAction(inDriver != gAudioServerPlugInDriverRef, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_IsStreamPropertySettable: bad driver reference");
 	FailWithAction(inAddress == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_IsStreamPropertySettable: no address");
 	FailWithAction(outIsSettable == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_IsStreamPropertySettable: no place to put the return value");
-	FailWithAction((inObjectID != kObjectID_Stream_Input) && (inObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_IsStreamPropertySettable: not a stream object");
+	FailWithAction(inObjectID != kObjectID_Stream_Output, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_IsStreamPropertySettable: not a stream object");
 	
 	//	Note that for each object, this driver implements all the required properties plus a few
 	//	extras that are useful but not required. There is more detailed commentary about each
@@ -2830,7 +2664,7 @@ static OSStatus	NullAudio_GetStreamPropertyDataSize(AudioServerPlugInDriverRef i
 	FailWithAction(inDriver != gAudioServerPlugInDriverRef, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_GetStreamPropertyDataSize: bad driver reference");
 	FailWithAction(inAddress == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_GetStreamPropertyDataSize: no address");
 	FailWithAction(outDataSize == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_GetStreamPropertyDataSize: no place to put the return value");
-	FailWithAction((inObjectID != kObjectID_Stream_Input) && (inObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_GetStreamPropertyDataSize: not a stream object");
+	FailWithAction(inObjectID != kObjectID_Stream_Output, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_GetStreamPropertyDataSize: not a stream object");
 	
 	//	Note that for each object, this driver implements all the required properties plus a few
 	//	extras that are useful but not required. There is more detailed commentary about each
@@ -2909,7 +2743,7 @@ static OSStatus	NullAudio_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
 	FailWithAction(inAddress == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_GetStreamPropertyData: no address");
 	FailWithAction(outDataSize == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_GetStreamPropertyData: no place to put the return value size");
 	FailWithAction(outData == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_GetStreamPropertyData: no place to put the return value");
-	FailWithAction((inObjectID != kObjectID_Stream_Input) && (inObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_GetStreamPropertyData: not a stream object");
+	FailWithAction(inObjectID != kObjectID_Stream_Output, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_GetStreamPropertyData: not a stream object");
 	
 	//	Note that for each object, this driver implements all the required properties plus a few
 	//	extras that are useful but not required.
@@ -2947,7 +2781,7 @@ static OSStatus	NullAudio_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
 		case kAudioObjectPropertyName:
 			//	This is the human readable name of the stream
 			FailWithAction(inDataSize < sizeof(CFStringRef), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetStreamPropertyData: not enough space for the return value of kAudioObjectPropertyName for the stream");
-			*((CFStringRef*)outData) = (inObjectID == kObjectID_Stream_Input) ? CFSTR("InputStreamName") : CFSTR("OutputStreamName");
+			*((CFStringRef*)outData) = CFSTR("OutputStreamName");
 			*outDataSize = sizeof(CFStringRef);
 			break;
 
@@ -2957,7 +2791,7 @@ static OSStatus	NullAudio_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
 			//	value.
 			FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetStreamPropertyData: not enough space for the return value of kAudioStreamPropertyIsActive for the stream");
 			pthread_mutex_lock(&gPlugIn_StateMutex);
-			*((UInt32*)outData) = (inObjectID == kObjectID_Stream_Input) ? gStream_Input_IsActive : gStream_Output_IsActive;
+			*((UInt32*)outData) = gStream_Output_IsActive;
 			pthread_mutex_unlock(&gPlugIn_StateMutex);
 			*outDataSize = sizeof(UInt32);
 			break;
@@ -2965,7 +2799,7 @@ static OSStatus	NullAudio_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
 		case kAudioStreamPropertyDirection:
 			//	This returns whether the stream is an input stream or an output stream.
 			FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetStreamPropertyData: not enough space for the return value of kAudioStreamPropertyDirection for the stream");
-			*((UInt32*)outData) = (inObjectID == kObjectID_Stream_Input) ? 1 : 0;
+			*((UInt32*)outData) = 0;
 			*outDataSize = sizeof(UInt32);
 			break;
 
@@ -2974,7 +2808,7 @@ static OSStatus	NullAudio_GetStreamPropertyData(AudioServerPlugInDriverRef inDri
 			//	such as a speaker or headphones, or a microphone. Values for this property
 			//	are defined in <CoreAudio/AudioHardwareBase.h>
 			FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetStreamPropertyData: not enough space for the return value of kAudioStreamPropertyTerminalType for the stream");
-			*((UInt32*)outData) = (inObjectID == kObjectID_Stream_Input) ? kAudioStreamTerminalTypeMicrophone : kAudioStreamTerminalTypeSpeaker;
+			*((UInt32*)outData) = kAudioStreamTerminalTypeSpeaker;
 			*outDataSize = sizeof(UInt32);
 			break;
 
@@ -3087,7 +2921,7 @@ static OSStatus	NullAudio_SetStreamPropertyData(AudioServerPlugInDriverRef inDri
 	FailWithAction(inAddress == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_SetStreamPropertyData: no address");
 	FailWithAction(outNumberPropertiesChanged == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_SetStreamPropertyData: no place to return the number of properties that changed");
 	FailWithAction(outChangedAddresses == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_SetStreamPropertyData: no place to return the properties that changed");
-	FailWithAction((inObjectID != kObjectID_Stream_Input) && (inObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_SetStreamPropertyData: not a stream object");
+	FailWithAction(inObjectID != kObjectID_Stream_Output, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_SetStreamPropertyData: not a stream object");
 	
 	//	initialize the returned number of changed properties
 	*outNumberPropertiesChanged = 0;
@@ -3102,27 +2936,13 @@ static OSStatus	NullAudio_SetStreamPropertyData(AudioServerPlugInDriverRef inDri
 			//	so we can just save the state and send the notification.
 			FailWithAction(inDataSize != sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_SetStreamPropertyData: wrong size for the data for kAudioDevicePropertyNominalSampleRate");
 			pthread_mutex_lock(&gPlugIn_StateMutex);
-			if(inObjectID == kObjectID_Stream_Input)
+			if(gStream_Output_IsActive != (*((const UInt32*)inData) != 0))
 			{
-				if(gStream_Input_IsActive != (*((const UInt32*)inData) != 0))
-				{
-					gStream_Input_IsActive = *((const UInt32*)inData) != 0;
-					*outNumberPropertiesChanged = 1;
-					outChangedAddresses[0].mSelector = kAudioStreamPropertyIsActive;
-					outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-					outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-				}
-			}
-			else
-			{
-				if(gStream_Output_IsActive != (*((const UInt32*)inData) != 0))
-				{
-					gStream_Output_IsActive = *((const UInt32*)inData) != 0;
-					*outNumberPropertiesChanged = 1;
-					outChangedAddresses[0].mSelector = kAudioStreamPropertyIsActive;
-					outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-					outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-				}
+				gStream_Output_IsActive = *((const UInt32*)inData) != 0;
+				*outNumberPropertiesChanged = 1;
+				outChangedAddresses[0].mSelector = kAudioStreamPropertyIsActive;
+				outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
+				outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
 			}
 			pthread_mutex_unlock(&gPlugIn_StateMutex);
 			break;
@@ -3185,7 +3005,7 @@ static Boolean	NullAudio_HasControlProperty(AudioServerPlugInDriverRef inDriver,
 	//	property in the NullAudio_GetControlPropertyData() method.
 	switch(inObjectID)
 	{
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3204,8 +3024,7 @@ static Boolean	NullAudio_HasControlProperty(AudioServerPlugInDriverRef inDriver,
 					break;
 			};
 			break;
-		
-		case kObjectID_Mute_Input_Master:
+
 		case kObjectID_Mute_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3220,8 +3039,7 @@ static Boolean	NullAudio_HasControlProperty(AudioServerPlugInDriverRef inDriver,
 					break;
 			};
 			break;
-		
-		case kObjectID_DataSource_Input_Master:
+
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			switch(inAddress->mSelector)
@@ -3265,7 +3083,7 @@ static OSStatus	NullAudio_IsControlPropertySettable(AudioServerPlugInDriverRef i
 	//	property in the NullAudio_GetControlPropertyData() method.
 	switch(inObjectID)
 	{
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3291,8 +3109,7 @@ static OSStatus	NullAudio_IsControlPropertySettable(AudioServerPlugInDriverRef i
 					break;
 			};
 			break;
-		
-		case kObjectID_Mute_Input_Master:
+
 		case kObjectID_Mute_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3314,8 +3131,7 @@ static OSStatus	NullAudio_IsControlPropertySettable(AudioServerPlugInDriverRef i
 					break;
 			};
 			break;
-		
-		case kObjectID_DataSource_Input_Master:
+
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			switch(inAddress->mSelector)
@@ -3369,7 +3185,7 @@ static OSStatus	NullAudio_GetControlPropertyDataSize(AudioServerPlugInDriverRef 
 	//	property in the NullAudio_GetControlPropertyData() method.
 	switch(inObjectID)
 	{
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3422,8 +3238,7 @@ static OSStatus	NullAudio_GetControlPropertyDataSize(AudioServerPlugInDriverRef 
 					break;
 			};
 			break;
-		
-		case kObjectID_Mute_Input_Master:
+
 		case kObjectID_Mute_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3460,8 +3275,7 @@ static OSStatus	NullAudio_GetControlPropertyDataSize(AudioServerPlugInDriverRef 
 					break;
 			};
 			break;
-		
-		case kObjectID_DataSource_Input_Master:
+
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			switch(inAddress->mSelector)
@@ -3539,7 +3353,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 	//	it is necessary to lock the state mutex.
 	switch(inObjectID)
 	{
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3572,7 +3386,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 				case kAudioControlPropertyScope:
 					//	This property returns the scope that the control is attached to.
 					FailWithAction(inDataSize < sizeof(AudioObjectPropertyScope), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioControlPropertyScope for the volume control");
-					*((AudioObjectPropertyScope*)outData) = (inObjectID == kObjectID_Volume_Input_Master) ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput;
+					*((AudioObjectPropertyScope*)outData) = kAudioObjectPropertyScopeOutput;
 					*outDataSize = sizeof(AudioObjectPropertyScope);
 					break;
 
@@ -3588,7 +3402,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					//	Note that we need to take the state lock to examine the value.
 					FailWithAction(inDataSize < sizeof(Float32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioLevelControlPropertyScalarValue for the volume control");
 					pthread_mutex_lock(&gPlugIn_StateMutex);
-					*((Float32*)outData) = (inObjectID == kObjectID_Volume_Input_Master) ? gVolume_Input_Master_Value : gVolume_Output_Master_Value;
+					*((Float32*)outData) = gVolume_Output_Master_Value;
 					pthread_mutex_unlock(&gPlugIn_StateMutex);
 					*outDataSize = sizeof(Float32);
 					break;
@@ -3598,7 +3412,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					//	Note that we need to take the state lock to examine the value.
 					FailWithAction(inDataSize < sizeof(Float32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioLevelControlPropertyDecibelValue for the volume control");
 					pthread_mutex_lock(&gPlugIn_StateMutex);
-					*((Float32*)outData) = (inObjectID == kObjectID_Volume_Input_Master) ? gVolume_Input_Master_Value : gVolume_Output_Master_Value;
+					*((Float32*)outData) = gVolume_Output_Master_Value;
 					pthread_mutex_unlock(&gPlugIn_StateMutex);
 					
 					//	Note that we square the scalar value before converting to dB so as to
@@ -3670,8 +3484,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					break;
 			};
 			break;
-		
-		case kObjectID_Mute_Input_Master:
+
 		case kObjectID_Mute_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3704,7 +3517,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 				case kAudioControlPropertyScope:
 					//	This property returns the scope that the control is attached to.
 					FailWithAction(inDataSize < sizeof(AudioObjectPropertyScope), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioControlPropertyScope for the mute control");
-					*((AudioObjectPropertyScope*)outData) = (inObjectID == kObjectID_Mute_Input_Master) ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput;
+					*((AudioObjectPropertyScope*)outData) = kAudioObjectPropertyScopeOutput;
 					*outDataSize = sizeof(AudioObjectPropertyScope);
 					break;
 
@@ -3721,7 +3534,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					//	Note that we need to take the state lock to examine this value.
 					FailWithAction(inDataSize < sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioBooleanControlPropertyValue for the mute control");
 					pthread_mutex_lock(&gPlugIn_StateMutex);
-					*((UInt32*)outData) = (inObjectID == kObjectID_Mute_Input_Master) ? (gMute_Input_Master_Value ? 1 : 0) : (gMute_Output_Master_Value ? 1 : 0);
+					*((UInt32*)outData) = gMute_Output_Master_Value ? 1 : 0;
 					pthread_mutex_unlock(&gPlugIn_StateMutex);
 					*outDataSize = sizeof(UInt32);
 					break;
@@ -3731,8 +3544,7 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					break;
 			};
 			break;
-		
-		case kObjectID_DataSource_Input_Master:
+
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			switch(inAddress->mSelector)
@@ -3747,19 +3559,8 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 				case kAudioObjectPropertyClass:
 					//	Data Source controls are of the class, kAudioDataSourceControlClassID
 					FailWithAction(inDataSize < sizeof(AudioClassID), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioObjectPropertyClass for the data source control");
-					*((AudioClassID*)outData) = kAudioDataSourceControlClassID;
-					switch(inObjectID)
-					{
-						case kObjectID_DataSource_Input_Master:
-						case kObjectID_DataSource_Output_Master:
-							*((AudioClassID*)outData) = kAudioDataSourceControlClassID;
-							break;
-							
-						case kObjectID_DataDestination_PlayThru_Master:
-							*((AudioClassID*)outData) = kAudioDataDestinationControlClassID;
-							break;
-							
-					};
+					*((AudioClassID*)outData) = (inObjectID == kObjectID_DataSource_Output_Master)
+						? kAudioDataSourceControlClassID : kAudioDataDestinationControlClassID;
 					*outDataSize = sizeof(AudioClassID);
 					break;
 					
@@ -3780,10 +3581,6 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					FailWithAction(inDataSize < sizeof(AudioObjectPropertyScope), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_GetControlPropertyData: not enough space for the return value of kAudioControlPropertyScope for the data source control");
 					switch(inObjectID)
 					{
-						case kObjectID_DataSource_Input_Master:
-							*((AudioObjectPropertyScope*)outData) = kAudioObjectPropertyScopeInput;
-							break;
-							
 						case kObjectID_DataSource_Output_Master:
 							*((AudioObjectPropertyScope*)outData) = kAudioObjectPropertyScopeOutput;
 							break;
@@ -3810,10 +3607,6 @@ static OSStatus	NullAudio_GetControlPropertyData(AudioServerPlugInDriverRef inDr
 					pthread_mutex_lock(&gPlugIn_StateMutex);
 					switch(inObjectID)
 					{
-						case kObjectID_DataSource_Input_Master:
-							*((UInt32*)outData) = gDataSource_Input_Master_Value;
-							break;
-							
 						case kObjectID_DataSource_Output_Master:
 							*((UInt32*)outData) = gDataSource_Output_Master_Value;
 							break;
@@ -3897,7 +3690,7 @@ static OSStatus	NullAudio_SetControlPropertyData(AudioServerPlugInDriverRef inDr
 	//	property in the NullAudio_GetControlPropertyData() method.
 	switch(inObjectID)
 	{
-		case kObjectID_Volume_Input_Master:
+
 		case kObjectID_Volume_Output_Master:
 			switch(inAddress->mSelector)
 			{
@@ -3915,33 +3708,16 @@ static OSStatus	NullAudio_SetControlPropertyData(AudioServerPlugInDriverRef inDr
 						theNewVolume = 1.0;
 					}
 					pthread_mutex_lock(&gPlugIn_StateMutex);
-					if(inObjectID == kObjectID_Volume_Input_Master)
+					if(gVolume_Output_Master_Value != theNewVolume)
 					{
-						if(gVolume_Input_Master_Value != theNewVolume)
-						{
-							gVolume_Input_Master_Value = theNewVolume;
-							*outNumberPropertiesChanged = 2;
-							outChangedAddresses[0].mSelector = kAudioLevelControlPropertyScalarValue;
-							outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-							outChangedAddresses[1].mSelector = kAudioLevelControlPropertyDecibelValue;
-							outChangedAddresses[1].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[1].mElement = kAudioObjectPropertyElementMain;
-						}
-					}
-					else
-					{
-						if(gVolume_Output_Master_Value != theNewVolume)
-						{
-							gVolume_Output_Master_Value = theNewVolume;
-							*outNumberPropertiesChanged = 2;
-							outChangedAddresses[0].mSelector = kAudioLevelControlPropertyScalarValue;
-							outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-							outChangedAddresses[1].mSelector = kAudioLevelControlPropertyDecibelValue;
-							outChangedAddresses[1].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[1].mElement = kAudioObjectPropertyElementMain;
-						}
+						gVolume_Output_Master_Value = theNewVolume;
+						*outNumberPropertiesChanged = 2;
+						outChangedAddresses[0].mSelector = kAudioLevelControlPropertyScalarValue;
+						outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
+						outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
+						outChangedAddresses[1].mSelector = kAudioLevelControlPropertyDecibelValue;
+						outChangedAddresses[1].mScope = kAudioObjectPropertyScopeGlobal;
+						outChangedAddresses[1].mElement = kAudioObjectPropertyElementMain;
 					}
 					pthread_mutex_unlock(&gPlugIn_StateMutex);
 					break;
@@ -3966,33 +3742,16 @@ static OSStatus	NullAudio_SetControlPropertyData(AudioServerPlugInDriverRef inDr
 					theNewVolume /= kVolume_MaxDB - kVolume_MinDB;
 					theNewVolume = sqrtf(theNewVolume);
 					pthread_mutex_lock(&gPlugIn_StateMutex);
-					if(inObjectID == kObjectID_Volume_Input_Master)
+					if(gVolume_Output_Master_Value != theNewVolume)
 					{
-						if(gVolume_Input_Master_Value != theNewVolume)
-						{
-							gVolume_Input_Master_Value = theNewVolume;
-							*outNumberPropertiesChanged = 2;
-							outChangedAddresses[0].mSelector = kAudioLevelControlPropertyScalarValue;
-							outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-							outChangedAddresses[1].mSelector = kAudioLevelControlPropertyDecibelValue;
-							outChangedAddresses[1].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[1].mElement = kAudioObjectPropertyElementMain;
-						}
-					}
-					else
-					{
-						if(gVolume_Output_Master_Value != theNewVolume)
-						{
-							gVolume_Output_Master_Value = theNewVolume;
-							*outNumberPropertiesChanged = 2;
-							outChangedAddresses[0].mSelector = kAudioLevelControlPropertyScalarValue;
-							outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-							outChangedAddresses[1].mSelector = kAudioLevelControlPropertyDecibelValue;
-							outChangedAddresses[1].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[1].mElement = kAudioObjectPropertyElementMain;
-						}
+						gVolume_Output_Master_Value = theNewVolume;
+						*outNumberPropertiesChanged = 2;
+						outChangedAddresses[0].mSelector = kAudioLevelControlPropertyScalarValue;
+						outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
+						outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
+						outChangedAddresses[1].mSelector = kAudioLevelControlPropertyDecibelValue;
+						outChangedAddresses[1].mScope = kAudioObjectPropertyScopeGlobal;
+						outChangedAddresses[1].mElement = kAudioObjectPropertyElementMain;
 					}
 					pthread_mutex_unlock(&gPlugIn_StateMutex);
 					break;
@@ -4002,35 +3761,20 @@ static OSStatus	NullAudio_SetControlPropertyData(AudioServerPlugInDriverRef inDr
 					break;
 			};
 			break;
-		
-		case kObjectID_Mute_Input_Master:
+
 		case kObjectID_Mute_Output_Master:
 			switch(inAddress->mSelector)
 			{
 				case kAudioBooleanControlPropertyValue:
 					FailWithAction(inDataSize != sizeof(UInt32), theAnswer = kAudioHardwareBadPropertySizeError, Done, "NullAudio_SetControlPropertyData: wrong size for the data for kAudioBooleanControlPropertyValue");
 					pthread_mutex_lock(&gPlugIn_StateMutex);
-					if(inObjectID == kObjectID_Mute_Input_Master)
+					if(gMute_Output_Master_Value != (*((const UInt32*)inData) != 0))
 					{
-						if(gMute_Input_Master_Value != (*((const UInt32*)inData) != 0))
-						{
-							gMute_Input_Master_Value = *((const UInt32*)inData) != 0;
-							*outNumberPropertiesChanged = 1;
-							outChangedAddresses[0].mSelector = kAudioBooleanControlPropertyValue;
-							outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-						}
-					}
-					else
-					{
-						if(gMute_Output_Master_Value != (*((const UInt32*)inData) != 0))
-						{
-							gMute_Output_Master_Value = *((const UInt32*)inData) != 0;
-							*outNumberPropertiesChanged = 1;
-							outChangedAddresses[0].mSelector = kAudioBooleanControlPropertyValue;
-							outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-							outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-						}
+						gMute_Output_Master_Value = *((const UInt32*)inData) != 0;
+						*outNumberPropertiesChanged = 1;
+						outChangedAddresses[0].mSelector = kAudioBooleanControlPropertyValue;
+						outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
+						outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
 					}
 					pthread_mutex_unlock(&gPlugIn_StateMutex);
 					break;
@@ -4040,8 +3784,7 @@ static OSStatus	NullAudio_SetControlPropertyData(AudioServerPlugInDriverRef inDr
 					break;
 			};
 			break;
-		
-		case kObjectID_DataSource_Input_Master:
+
 		case kObjectID_DataSource_Output_Master:
 		case kObjectID_DataDestination_PlayThru_Master:
 			switch(inAddress->mSelector)
@@ -4054,19 +3797,6 @@ static OSStatus	NullAudio_SetControlPropertyData(AudioServerPlugInDriverRef inDr
 					pthread_mutex_lock(&gPlugIn_StateMutex);
 					switch(inObjectID)
 					{
-						case kObjectID_DataSource_Input_Master:
-							{
-								if(gDataSource_Input_Master_Value != *((const UInt32*)inData))
-								{
-									gDataSource_Input_Master_Value = *((const UInt32*)inData);
-									*outNumberPropertiesChanged = 1;
-									outChangedAddresses[0].mSelector = kAudioSelectorControlPropertyCurrentItem;
-									outChangedAddresses[0].mScope = kAudioObjectPropertyScopeGlobal;
-									outChangedAddresses[0].mElement = kAudioObjectPropertyElementMain;
-								}
-							}
-							break;
-							
 						case kObjectID_DataSource_Output_Master:
 							{
 								if(gDataSource_Output_Master_Value != *((const UInt32*)inData))
@@ -4261,9 +3991,6 @@ Done:
 
 static OSStatus	NullAudio_WillDoIOOperation(AudioServerPlugInDriverRef inDriver, AudioObjectID inDeviceObjectID, UInt32 inClientID, UInt32 inOperationID, Boolean* outWillDo, Boolean* outWillDoInPlace)
 {
-	//	Keep the sample driver's mature full-duplex object model for HAL compatibility. The app
-	//	receives the mixed output through shared memory and never opens this input stream.
-	
 	#pragma unused(inClientID)
 	
 	//	declare the local variables
@@ -4278,11 +4005,6 @@ static OSStatus	NullAudio_WillDoIOOperation(AudioServerPlugInDriverRef inDriver,
 	bool willDoInPlace = true;
 	switch(inOperationID)
 	{
-		case kAudioServerPlugInIOOperationReadInput:
-			willDo = true;
-			willDoInPlace = true;
-			break;
-
 		case kAudioServerPlugInIOOperationProcessOutput:
 		case kAudioServerPlugInIOOperationWriteMix:
 			willDo = true;
@@ -4336,12 +4058,12 @@ static OSStatus	NullAudio_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
 	//	check the arguments
 	FailWithAction(inDriver != gAudioServerPlugInDriverRef, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_DoIOOperation: bad driver reference");
 	FailWithAction(inDeviceObjectID != kObjectID_Device, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_DoIOOperation: bad device ID");
-	FailWithAction((inStreamObjectID != kObjectID_Stream_Input) && (inStreamObjectID != kObjectID_Stream_Output), theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_DoIOOperation: bad stream ID");
+	FailWithAction(inStreamObjectID != kObjectID_Stream_Output, theAnswer = kAudioHardwareBadObjectError, Done, "NullAudio_DoIOOperation: bad stream ID");
 	FailWithAction(ioMainBuffer == NULL, theAnswer = kAudioHardwareIllegalOperationError, Done, "NullAudio_DoIOOperation: missing main buffer");
 
 	Float32* theSamples = (Float32*)ioMainBuffer;
 
-	if(inOperationID == kAudioServerPlugInIOOperationProcessOutput && inStreamObjectID == kObjectID_Stream_Output)
+	if(inOperationID == kAudioServerPlugInIOOperationProcessOutput)
 	{
 		SRClientVolumesProcess(inClientID, theSamples, inIOBufferFrameSize);
 	}
@@ -4356,9 +4078,9 @@ static OSStatus	NullAudio_DoIOOperation(AudioServerPlugInDriverRef inDriver, Aud
 			SRSharedAudioBufferWrite(theSharedBuffer, theSamples, inIOBufferFrameSize);
 		}
 	}
-	else if(inOperationID == kAudioServerPlugInIOOperationReadInput)
+	else
 	{
-		memset(theSamples, 0, (size_t)inIOBufferFrameSize * 2 * sizeof(Float32));
+		theAnswer = kAudioHardwareUnsupportedOperationError;
 	}
 
 Done:

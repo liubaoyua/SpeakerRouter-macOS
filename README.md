@@ -60,9 +60,8 @@ SpeakerRouter 虚拟输出：按应用调音量 → 混音
 总音量与静音 → 峰值保护 → AUHAL → 选中的物理输出
 ```
 
-虚拟设备保留完整的 Core Audio 对象模型，但输入流只返回静音，SpeakerRouterApp
-不会打开它。因此正常路由不会请求麦克风权限，也不会触发录音指示器。更多实现
-细节见 [Technical Design](Documentation/TechnicalDesign.md)。
+SpeakerRouter 在 macOS「声音」设置中提供虚拟输出，播放路由通过共享内存传输音频。
+正常路由无需麦克风权限。更多实现细节见 [Technical Design](Documentation/TechnicalDesign.md)。
 
 ## 构建与测试
 
