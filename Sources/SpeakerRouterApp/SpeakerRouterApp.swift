@@ -1,13 +1,22 @@
 import AppKit
+import Combine
 import CoreAudio
 import OSLog
 import ServiceManagement
 import SpeakerRouterCore
-import SwiftUI
 
 @main
-struct SpeakerRouterApp: App {
-  @NSApplicationDelegateAdaptor(RouterApplicationDelegate.self) private var appDelegate
+@MainActor
+enum SpeakerRouterApp {
+  static func main() {
+    // The status item owns the only panel. A SwiftUI Settings scene can open at login.
+    let application = NSApplication.shared
+    let delegate = RouterApplicationDelegate()
+    application.delegate = delegate
+    withExtendedLifetime(delegate) {
+      application.run()
+    }
+  }
 
   static let menuBarIcon: NSImage = {
     let image = NSImage(size: NSSize(width: 22, height: 16), flipped: true) { _ in
@@ -55,10 +64,6 @@ struct SpeakerRouterApp: App {
     image.isTemplate = true
     return image
   }()
-
-  var body: some Scene {
-    Settings { EmptyView() }
-  }
 }
 
 @MainActor

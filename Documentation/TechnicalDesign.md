@@ -117,11 +117,15 @@ the same hardware device.
 
 ### SpeakerRouterApp
 
-A SwiftUI/AppKit `MenuBarExtra` window lists online and offline devices, permits
-manual selection and reordering, shows the active output, and controls the
-per-device volume. It starts at login and owns the relay lifecycle. When the
-active headphone route disappears, it sends MediaRemote's idempotent Pause
-command before selecting a fallback. macOS has no public API for querying or
+The AppKit delegate creates a status item at login and keeps its panel hidden
+until the user clicks the icon. The panel hosts the SwiftUI controls and settings.
+Declaring a separate SwiftUI `Settings` scene can open a blank window at login.
+
+The panel lists online and offline devices, permits manual selection and
+reordering, shows the active output, and controls the per-device volume.
+The app owns the relay lifecycle. When the active headphone route disappears,
+it sends MediaRemote's idempotent Pause command before selecting a fallback.
+macOS has no public API for querying or
 controlling another app's media session, so routing continues even if media
 control is unavailable and never requests Accessibility access.
 
