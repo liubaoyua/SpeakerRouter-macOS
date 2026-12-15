@@ -46,12 +46,14 @@ public final class AudioRelayEngine: @unchecked Sendable {
   private var transportDeviceID: AudioObjectID?
   private var outputUnit: AudioUnit?
   private var peakLimiter = SRPeakLimiter()
+  private let outputMeter = SROutputMeterCreate()
   private(set) public var isRunning = false
 
   public init() throws {}
 
   deinit {
     stop()
+    SROutputMeterDestroy(outputMeter)
   }
 
   public func start(
@@ -126,6 +128,7 @@ public final class AudioRelayEngine: @unchecked Sendable {
       AudioUnitUninitialize(outputUnit)
       AudioComponentInstanceDispose(outputUnit)
     }
+    _ = SROutputMeterTakePeak(outputMeter)
     if let transportDeviceID {
       try? setSharedTransportToken(
         "" as CFString,
@@ -146,6 +149,14 @@ public final class AudioRelayEngine: @unchecked Sendable {
   public func setGain(_ gain: Float) {
     guard let sharedBuffer else { return }
     SRSharedAudioBufferSetTargetGain(sharedBuffer, gain)
+  }
+
+  public func setOutputMeterEnabled(_ enabled: Bool) {
+    SROutputMeterSetEnabled(outputMeter, enabled)
+  }
+
+  public func takeOutputPeak() -> Float {
+    SROutputMeterTakePeak(outputMeter)
   }
 
   public func statistics() -> AudioRelayStatistics {
@@ -188,6 +199,7 @@ public final class AudioRelayEngine: @unchecked Sendable {
     let samples = data.assumingMemoryBound(to: Float.self)
     _ = SRSharedAudioBufferReadWithDriftCompensation(sharedBuffer, samples, frameCount)
     SRPeakLimiterProcessStereo(&peakLimiter, samples, frameCount)
+    SROutputMeterMeasureStereo(outputMeter, samples, frameCount)
     return noErr
   }
 

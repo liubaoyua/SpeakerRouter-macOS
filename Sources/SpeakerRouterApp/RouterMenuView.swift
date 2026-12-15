@@ -140,7 +140,7 @@ struct RouterMenuView: View {
           .frame(height: 46)
           .background(alignment: .trailing) {
             if isRouting {
-              SoundRibbon(style: style)
+              SoundRibbon(style: style, controller: model.soundRibbon)
                 .allowsHitTesting(false)
                 .frame(maxWidth: 184)
                 .padding(.trailing, -20)
@@ -481,41 +481,5 @@ struct RouterMenuView: View {
       case .other: "其他"
       }
     }
-  }
-}
-
-// A static, decorative set of curves, independent of the audio signal.
-private struct SoundRibbon: View {
-  let style: RouterPanelStyle
-
-  var body: some View {
-    Canvas { context, size in
-      let w = size.width
-      guard w > 90 else { return }
-      let stroke = GraphicsContext.Shading.linearGradient(
-        Gradient(colors: [
-          style.accent.opacity(0), style.accent.opacity(0.26), style.accent.opacity(0.14),
-        ]),
-        startPoint: .zero, endPoint: CGPoint(x: w, y: 0)
-      )
-      for index in 0...17 {
-        let t = CGFloat(index) / 17
-        let y = 37 + 11 * sin(4.0 * t)
-        let offset = 17 - 45 * t
-        var line = Path()
-        line.move(to: CGPoint(x: 0, y: 38))
-        line.addCurve(
-          to: CGPoint(x: w * 0.52, y: y),
-          control1: CGPoint(x: w * 0.24, y: 3 + t * 40),
-          control2: CGPoint(x: w * 0.35, y: y - offset))
-        line.addCurve(
-          to: CGPoint(x: w, y: 12 + 35 * t),
-          control1: CGPoint(x: w * 0.69, y: y + offset),
-          control2: CGPoint(x: w * 0.81, y: 5 - 8 * t))
-        context.stroke(line, with: stroke, lineWidth: 0.7)
-      }
-    }
-    .frame(height: 64)
-    .accessibilityHidden(true)
   }
 }

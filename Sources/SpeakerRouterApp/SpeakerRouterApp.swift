@@ -94,6 +94,7 @@ final class RouterViewModel: ObservableObject {
   @Published var lastError: String?
 
   let appVolumes = AppVolumeController()
+  private(set) lazy var soundRibbon = SoundRibbonController(source: relayEngine)
   private let repository = CoreAudioDeviceRepository()
   private let watcher = CoreAudioDeviceWatcher()
   private let systemController = CoreAudioSystemController()
@@ -219,6 +220,7 @@ final class RouterViewModel: ObservableObject {
   }
 
   func shutdown() {
+    soundRibbon.panelVisible = false
     relayHealthTimer?.invalidate()
     relayHealthTimer = nil
     resetRelayHealthTracking()

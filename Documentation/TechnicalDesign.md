@@ -73,9 +73,13 @@ overload, with immediate attack, a short hold for bass peaks, gradual release
 and no added audio buffering.
 The virtual driver reports the physical device, stream, safety, buffer, and
 relay latency so media clients can account for wireless presentation delay.
-The shared header otherwise tracks only the physical render callback frame
-count required by route-health recovery; it does not scan samples, allocate, or
-perform diagnostic work on either real-time thread.
+The shared header tracks the physical render callback frame count for route
+health. While the menu's sound ribbon is visible, the app measures the stereo
+peak after the limiter and publishes it to a process-local lock-free atomic.
+The UI consumes that peak about 30 times per second and smooths the motion.
+Hiding the panel or the ribbon cancels the UI task and clears the peak. The
+render callback then skips the sample scan. No samples are retained by the
+meter and it requires no driver or shared-memory protocol changes.
 
 ### OutputDeviceRepository
 

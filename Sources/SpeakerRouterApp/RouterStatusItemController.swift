@@ -4,10 +4,12 @@ import AppKit
 final class RouterStatusItemController: NSObject, NSWindowDelegate {
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let panel: RouterPanelWindow
+  private let soundRibbon: SoundRibbonController
   private var localMouseMonitor: Any?
   private var globalMouseMonitor: Any?
 
   init(model: RouterViewModel, icon: NSImage) {
+    soundRibbon = model.soundRibbon
     panel = RouterPanelWindow(content: RouterMenuView(model: model))
     super.init()
 
@@ -47,17 +49,23 @@ final class RouterStatusItemController: NSObject, NSWindowDelegate {
       closePanel()
     } else {
       panel.show()
+      soundRibbon.panelVisible = panel.isVisible
       statusItem.button?.highlight(true)
     }
   }
 
   private func closePanel() {
+    soundRibbon.panelVisible = false
     panel.orderOut(nil)
     statusItem.button?.highlight(false)
   }
 
   func windowDidResignKey(_ notification: Notification) {
     closePanel()
+  }
+
+  func windowDidChangeOcclusionState(_ notification: Notification) {
+    soundRibbon.panelVisible = panel.isVisible && panel.occlusionState.contains(.visible)
   }
 
   isolated deinit {
