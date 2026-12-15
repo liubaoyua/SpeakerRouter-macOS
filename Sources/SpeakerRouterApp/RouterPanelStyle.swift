@@ -2,40 +2,63 @@ import AppKit
 import SwiftUI
 
 struct RouterPanelStyle {
-  var panel: Color { color(0xf7f9fe) }
-  var ink: Color { color(0x252e3f) }
-  var muted: Color { color(0x5b687d) }
-  var accent: Color { color(0x225ed2) }
-  var tint: Color { color(0xe7effe) }
-  var line: Color { color(0xdce4f0) }
-  var success: Color { color(0x167457) }
-  var heroTile: Color { Color.white.opacity(0.60) }
-  var heroBorder: Color { color(0xc1d5fc) }
-  var heroStart: Color { color(0xeef5ff) }
-  var heroEnd: Color { color(0xcfdeff) }
-  var heroGlow: Color { color(0xa3c4ff) }
-  var musicInk: Color { color(0x9f3554) }
-  var musicTint: Color { color(0xf9e4ea) }
-  var browserInk: Color { color(0x176655) }
-  var browserTint: Color { color(0xe0edea) }
+  let scheme: ColorScheme
+  let rowHeight: CGFloat = 36
+  private var dark: Bool { scheme == .dark }
 
-  var sliderFill: NSColor { nsColor(0x225ed2) }
-  var sliderRim: NSColor { nsColor(0xffffff) }
+  var panel: Color { color(0xfcfcfd, 0x222429) }
+  var ink: Color { color(0x1b2330, 0xf4f6fb) }
+  var muted: Color { color(0x626b79, 0xadb6c4) }
+  var accent: Color { color(0x0864cd, 0x7abeff) }
+  var tint: Color { color(0xe7f1ff, 0x293d56) }
+  var line: Color { ink.opacity(dark ? 0.13 : 0.11) }
+  var success: Color { color(0x209c71, 0x50d4a4) }
+  var silent: Color { color(0xb74c14, 0xffab72) }
 
-  func sliderTrack(hero: Bool) -> NSColor {
-    hero ? nsColor(0xafc7ee) : nsColor(0xdce4f0)
+  var wash: Color { color(0xe2f0ff, 0x23364e) }
+  var glow: Color { color(0xafdaff, 0x144e79) }
+  var disc: Color { color(0xffffff, 0x384d65) }
+  var footer: Color { color(0xf5f6f8, 0x1e2025) }
+
+  var track: NSColor { nsColor(0xdfe3e9, 0x474d56) }
+  var masterTrack: NSColor { nsColor(0xc5d7e9, 0x46596d) }
+  var masterFill: NSColor { nsColor(0x1676ec, 0x64afff) }
+  var fill: NSColor { nsColor(0x5493eb, 0x689fe4) }
+  var silentFill: NSColor { nsColor(0xa8b1be, 0x818a98) }
+
+  private func color(_ light: UInt32, _ dark: UInt32) -> Color {
+    Color(nsColor: nsColor(light, dark))
   }
 
-  private func color(_ rgb: UInt32) -> Color {
-    Color(nsColor: nsColor(rgb))
-  }
-
-  private func nsColor(_ rgb: UInt32) -> NSColor {
+  private func nsColor(_ light: UInt32, _ dark: UInt32) -> NSColor {
+    let rgb = self.dark ? dark : light
     return NSColor(
       srgbRed: CGFloat((rgb >> 16) & 255) / 255,
       green: CGFloat((rgb >> 8) & 255) / 255,
       blue: CGFloat(rgb & 255) / 255,
       alpha: 1
     )
+  }
+}
+
+struct RouterPanelButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    ButtonContent(configuration: configuration)
+  }
+
+  private struct ButtonContent: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    var body: some View {
+      configuration.label
+        .background(
+          Color.primary.opacity(isEnabled && hovering ? 0.06 : 0),
+          in: RoundedRectangle(cornerRadius: 9)
+        )
+        .opacity(!isEnabled ? 0.76 : configuration.isPressed ? 0.68 : 1)
+        .onHover { hovering = $0 }
+    }
   }
 }

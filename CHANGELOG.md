@@ -4,6 +4,10 @@ All notable changes are documented in this file.
 
 ## Unreleased
 
+- Redesign the menu bar panel around the current output and master volume.
+  The panel follows the system appearance, shows app icons, and marks
+  muted apps and the 100% gain position.
+
 - Expose SpeakerRouter as an output-only device in macOS Sound settings.
   Requires a driver update.
 

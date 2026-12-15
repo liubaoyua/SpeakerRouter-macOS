@@ -47,5 +47,9 @@ let package = Package(
       name: "SpeakerRouterCoreTests",
       dependencies: ["SpeakerRouterCore", "SpeakerRouterAudioSupport"]
     ),
+    .testTarget(
+      name: "SpeakerRouterAppTests",
+      dependencies: ["SpeakerRouterApp"]
+    ),
   ]
 )

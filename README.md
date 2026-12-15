@@ -15,21 +15,28 @@ DisplayPort 等设备的输出音量。
 ## 界面截图
 
 <p align="center">
-  <img src="Assets/Screenshots/audio-routing.png" width="380" align="top" alt="SpeakerRouter 音频路由面板，显示当前输出、可用设备和各应用的独立音量">
-  <img src="Assets/Screenshots/device-settings.png" width="380" align="top" alt="SpeakerRouter 设置面板，显示设备顺序、分设备音量和驱动管理">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Assets/Screenshots/audio-routing-dark.png">
+    <img src="Assets/Screenshots/audio-routing.png" width="380" align="top" alt="SpeakerRouter 音频路由面板，显示当前输出、可用设备和各应用的独立音量">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Assets/Screenshots/device-settings-dark.png">
+    <img src="Assets/Screenshots/device-settings.png" width="380" align="top" alt="SpeakerRouter 设置面板，显示设备顺序、分设备音量和驱动管理">
+  </picture>
 </p>
 
-截图展示了音频路由、应用音量和设备设置，使用示例设备与应用。
+面板跟随 macOS 切换浅色和深色外观。截图使用示例设备与应用。
 
 ## 功能
 
 - **菜单栏音频面板**集中显示当前输出、总音量、在线与离线设备，以及正在播放的
   应用。点设置图标可调整设备顺序与音量、设置登录时启动或管理音频驱动。
 - **按应用调音量**支持 0–200% 独立增益、静音和恢复默认音量。可识别的应用
-  会记住设置，系统音量键与静音键继续控制当前输出的总音量。
+  会记住设置。滑杆中点为 100%，静音时滑杆变灰并保留音量值。
+  系统音量键与静音键继续控制当前输出的总音量。
 - **自动路由与手动锁定**支持内建扬声器、有线耳机、蓝牙、USB、HDMI、
   DisplayPort 和 AirPlay。自动模式使用优先级最高的在线设备，手动选中的设备
-  会保持锁定直到断开或点「自动选择」。每台设备各自记忆总音量。
+  会保持锁定直到断开或点「恢复自动选择」。每台设备各自记忆总音量。
 - **AirPods 摘戴控制与恢复**会在摘下时暂停媒体，重新戴上时只恢复
   SpeakerRouter 暂停的播放，也支持用户手动恢复单耳播放。如果 AirPods 仍保持
   蓝牙连接，但重新戴上后音频输出仍未出现，且路由顺序允许回到该设备，
@@ -95,8 +102,8 @@ AirPods 重连助手，并对最终 App bundle 执行 ad-hoc 签名。构建过�
 2. 打开 SpeakerRouter，点击菜单栏图标打开面板。
 3. 点右下角的设置图标，在「音频驱动」里点「安装驱动」。已有旧版驱动时点「更新驱动」。
 4. 通过管理员授权后，等待 Core Audio 服务恢复。
-5. 展开设置中的「设备顺序与音量」设置自动路由的优先级。返回主面板后，
-   点一台在线设备可手动锁定，点「自动选择」可恢复按优先级切换。
+5. 在设置的「设备顺序与音量」中，用上下箭头调整自动路由的优先级。返回主面板后，
+   点一台在线设备可手动锁定，锁定后点「输出设备」右侧的「恢复自动选择」即可解除锁定。
 
 登录时启动仅会在 App 位于 `/Applications` 后注册。开发目录中的构建不会创建
 持久登录项。

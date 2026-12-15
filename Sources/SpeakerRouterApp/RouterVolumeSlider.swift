@@ -4,12 +4,18 @@ import SwiftUI
 // An NSSlider keeps mouse, keyboard, and accessibility handling while its cell
 // draws the track and thumb to match the rest of the panel.
 struct RouterVolumeSlider: NSViewRepresentable {
+  enum Kind {
+    case master, device, application
+
+    var maximum: Double { self == .application ? 200 : 1 }
+  }
+
   @Binding var value: Double
-  let maximum: Double
+  let kind: Kind
   let label: String
   let percent: Int
   let style: RouterPanelStyle
-  var inHero = false
+  var isMuted = false
 
   @Environment(\.isEnabled) private var isEnabled
 
@@ -23,7 +29,6 @@ struct RouterVolumeSlider: NSViewRepresentable {
     cell.controlSize = .small
     slider.cell = cell
     slider.minValue = 0
-    slider.maxValue = maximum
     slider.isContinuous = true
     slider.target = context.coordinator
     slider.action = #selector(Coordinator.change(_:))
@@ -32,14 +37,15 @@ struct RouterVolumeSlider: NSViewRepresentable {
 
   func updateNSView(_ slider: NSSlider, context: Context) {
     context.coordinator.value = $value
+    slider.maxValue = kind.maximum
     slider.doubleValue = value
     slider.isEnabled = isEnabled
     slider.setAccessibilityLabel(label)
-    slider.setAccessibilityValueDescription("\(percent)%")
+    slider.setAccessibilityValueDescription(isMuted ? "已静音，\(percent)%" : "\(percent)%")
     if let cell = slider.cell as? VolumeCell {
-      cell.fill = style.sliderFill
-      cell.track = style.sliderTrack(hero: inHero)
-      cell.rim = style.sliderRim
+      cell.kind = kind
+      cell.fill = isMuted ? style.silentFill : (kind == .master ? style.masterFill : style.fill)
+      cell.track = kind == .master ? style.masterTrack : style.track
     }
     slider.needsDisplay = true
   }
@@ -60,7 +66,7 @@ struct RouterVolumeSlider: NSViewRepresentable {
   private final class VolumeCell: NSSliderCell {
     var fill = NSColor.controlAccentColor
     var track = NSColor.separatorColor
-    var rim = NSColor.white
+    var kind: Kind = .device
 
     private func geometry(flipped: Bool) -> (bar: NSRect, thumbCenter: NSPoint) {
       let flipped = controlView?.isFlipped ?? flipped
@@ -69,11 +75,12 @@ struct RouterVolumeSlider: NSViewRepresentable {
       // The thumb's center travels between its half-width insets. Draw the
       // visible rail over that same range and use its centerline for both parts.
       let inset = min(nativeKnob.width / 2, nativeBar.width / 2)
+      let thickness: CGFloat = kind == .master ? 7 : 4.5
       let bar = NSRect(
         x: nativeBar.minX + inset,
-        y: nativeBar.midY - 2.5,
+        y: nativeBar.midY - thickness / 2,
         width: nativeBar.width - 2 * inset,
-        height: 5
+        height: thickness
       )
       let thumbCenter = NSPoint(
         x: min(max(nativeKnob.midX, bar.minX), bar.maxX),
@@ -84,35 +91,51 @@ struct RouterVolumeSlider: NSViewRepresentable {
 
     override func drawBar(inside rect: NSRect, flipped: Bool) {
       let (bar, thumbCenter) = geometry(flipped: flipped)
-      let shape = NSBezierPath(roundedRect: bar, xRadius: 2.5, yRadius: 2.5)
+      let shape = NSBezierPath(roundedRect: bar, xRadius: bar.height / 2, yRadius: bar.height / 2)
       (isEnabled ? track : track.withAlphaComponent(0.65)).setFill()
       shape.fill()
 
-      guard thumbCenter.x > bar.minX else { return }
+      guard bar.width > 0 else { return }
       NSGraphicsContext.saveGraphicsState()
       shape.addClip()
       (isEnabled ? fill : fill.withAlphaComponent(0.40)).setFill()
-      NSBezierPath(rect: NSRect(
-        x: bar.minX, y: bar.minY, width: thumbCenter.x - bar.minX, height: bar.height
-      ))
-        .fill()
+      NSBezierPath(
+        rect: NSRect(
+          x: bar.minX, y: bar.minY, width: thumbCenter.x - bar.minX, height: bar.height
+        )
+      )
+      .fill()
+
+      // App volume has unity gain at the midpoint of its 0–200% range.
+      if kind == .application {
+        let mark = NSRect(x: bar.midX - 0.75, y: bar.minY, width: 1.5, height: bar.height)
+        (thumbCenter.x > bar.midX
+          ? NSColor.white.withAlphaComponent(0.85)
+          : NSColor.black.withAlphaComponent(0.25)).setFill()
+        NSBezierPath(rect: mark).fill()
+      }
       NSGraphicsContext.restoreGraphicsState()
     }
 
     override func drawKnob(_ rect: NSRect) {
       let center = geometry(flipped: false).thumbCenter
-      let knob = NSRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12)
+      let radius: CGFloat = kind == .master ? 7.5 : 6
+      let knob = NSRect(
+        x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2
+      )
       NSGraphicsContext.saveGraphicsState()
       let shadow = NSShadow()
       shadow.shadowBlurRadius = 3
       shadow.shadowOffset = NSSize(width: 0, height: -1)
-      shadow.shadowColor = NSColor.black.withAlphaComponent(0.18)
+      shadow.shadowColor = NSColor.black.withAlphaComponent(0.24)
       shadow.set()
-      rim.setFill()
+      NSColor.white.setFill()
       NSBezierPath(ovalIn: knob).fill()
       NSGraphicsContext.restoreGraphicsState()
-      (isEnabled ? fill : fill.withAlphaComponent(0.40)).setFill()
-      NSBezierPath(ovalIn: knob.insetBy(dx: 1.5, dy: 1.5)).fill()
+      NSColor.black.withAlphaComponent(0.12).setStroke()
+      let path = NSBezierPath(ovalIn: knob)
+      path.lineWidth = 0.5
+      path.stroke()
     }
   }
 }

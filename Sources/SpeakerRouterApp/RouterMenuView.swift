@@ -5,23 +5,32 @@ import SwiftUI
 struct RouterMenuView: View {
   @ObservedObject var model: RouterViewModel
   @State private var showingSettings = false
-  @State private var showingDevicePreferences = false
   @State private var confirmingDriverUninstall = false
+  @Environment(\.colorScheme) private var scheme
 
-  private let style = RouterPanelStyle()
-  private var panelShape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .continuous) }
+  private let visibleDeviceCount = 5
+  private var style: RouterPanelStyle { RouterPanelStyle(scheme: scheme) }
+  private var panelShape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: 19, style: .continuous)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
-      header
       if showingSettings {
         settings
       } else {
         controls
       }
+      if let error = model.lastError {
+        Label(error, systemImage: "exclamationmark.triangle")
+          .font(.caption)
+          .foregroundStyle(.red)
+          .textSelection(.enabled)
+          .padding(.horizontal, 20)
+          .padding(.bottom, 12)
+      }
       footer
     }
-    .padding(1)
     .frame(width: 408)
     .foregroundStyle(style.ink)
     .background(style.panel, in: panelShape)
@@ -31,158 +40,168 @@ struct RouterMenuView: View {
         .allowsHitTesting(false)
     }
     .tint(style.accent)
-    .environment(\.colorScheme, .light)
-  }
-
-  private var header: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 9) {
-        symbolTile(.audioLines, size: 32, iconSize: 19, radius: 10)
-        VStack(alignment: .leading, spacing: 2) {
-          Text("SpeakerRouter")
-            .font(.system(size: 13, weight: .bold))
-          Text(showingSettings ? "设置" : "音频路由")
-            .font(.system(size: 11))
-            .foregroundStyle(style.muted)
-        }
-        Spacer()
-        Text(model.manualLockedUID == nil ? "自动路由" : "手动锁定")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(style.accent)
-          .padding(.horizontal, 6)
-          .padding(.vertical, 3)
-          .background(style.tint, in: RoundedRectangle(cornerRadius: 6))
-      }
-      .padding(.horizontal, 13)
-      .frame(height: 54)
-      rule
-    }
   }
 
   private var rule: some View {
     Rectangle()
       .fill(style.line)
-      .frame(height: 1)
+      .frame(height: 0.5)
       .accessibilityHidden(true)
   }
 
   private var controls: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(spacing: 0) {
       currentOutput
-      VStack(alignment: .leading, spacing: 0) {
-        HStack {
-          Text("输出设备")
-            .font(.system(size: 12, weight: .semibold))
-            .accessibilityAddTraits(.isHeader)
-          Spacer()
-          Button {
-            model.refresh()
-          } label: {
-            RouterPanelIcon.refresh.view(size: 15)
-              .frame(width: 27, height: 27)
-              .contentShape(Rectangle())
+      VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 3) {
+          HStack(spacing: 8) {
+            Text("输出设备")
+              .font(.system(size: 12, weight: .semibold))
+              .foregroundStyle(style.muted)
+              .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if model.manualLockedUID != nil {
+              Button {
+                model.useAutomaticRouting()
+              } label: {
+                Text("恢复自动选择")
+                  .font(.system(size: 12, weight: .medium))
+                  .foregroundStyle(style.accent)
+                  .padding(.horizontal, 4)
+                  .frame(height: 26)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(RouterPanelButtonStyle())
+            }
+            Button {
+              model.refresh()
+            } label: {
+              RouterPanelIcon.refresh.view(size: 14)
+                .frame(width: 26, height: 26)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(RouterPanelButtonStyle())
+            .foregroundStyle(style.muted)
+            .accessibilityLabel("重新扫描设备")
+            .help("重新扫描设备")
           }
-          .buttonStyle(.borderless)
-          .foregroundStyle(style.muted)
-          .accessibilityLabel("重新扫描设备")
-          .help("重新扫描设备")
+          .padding(.leading, 8)
+          if model.devices.count > visibleDeviceCount {
+            ScrollView { deviceRows }
+              .frame(height: style.rowHeight * CGFloat(visibleDeviceCount))
+          } else if model.devices.isEmpty {
+            Text("暂无设备")
+              .font(.system(size: 12))
+              .foregroundStyle(style.muted)
+              .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+              .padding(.horizontal, 8)
+          } else {
+            deviceRows
+          }
         }
-        if !model.devices.isEmpty {
-          deviceList
-        }
+        rule.padding(.horizontal, 8)
+        AppVolumeSection(controller: model.appVolumes, style: style)
       }
-
-      AppVolumeSection(controller: model.appVolumes, style: style)
-      if let error = model.lastError {
-        errorMessage(error)
-      }
+      .padding(.horizontal, 12)
+      .padding(.top, 3)
+      .padding(.bottom, 10)
     }
-    .padding(.horizontal, 13)
-    .padding(.top, 11)
-    .padding(.bottom, 10)
   }
 
   private var currentOutput: some View {
     let selected = model.devices.first { $0.id == model.selectedUID }
     let isRouting = selected.map { $0.id == model.activeOutputUID } ?? false
-    let shape = RoundedRectangle(cornerRadius: 12)
 
-    return VStack(alignment: .leading, spacing: 7) {
-      HStack(spacing: 9) {
-        symbolTile(
-          selected.map(deviceSymbol) ?? .muted, size: 35, iconSize: 20, radius: 8, inHero: true
-        )
-        VStack(alignment: .leading, spacing: 1) {
-          Text(isRouting ? "当前输出" : "音频输出")
-            .font(.system(size: 11))
-            .foregroundStyle(style.muted)
+    return VStack(alignment: .leading, spacing: 12) {
+      HStack(spacing: 12) {
+        Image(systemName: selected.map(deviceSymbol) ?? "speaker.slash")
+          .font(.system(size: 23, weight: .medium))
+          .foregroundStyle(style.accent)
+          .frame(width: 46, height: 46)
+          .background(style.disc, in: Circle())
+          .overlay { Circle().strokeBorder(.white.opacity(0.36), lineWidth: 0.75) }
+          .shadow(color: style.accent.opacity(0.13), radius: 5, y: 2)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(spacing: 5) {
+            Text(isRouting ? "当前输出" : "音频输出")
+            Text("·").accessibilityHidden(true)
+            Text(model.manualLockedUID == nil ? "自动路由" : "手动锁定")
+          }
+          .font(.system(size: 11.5, weight: .medium))
+          .foregroundStyle(style.muted)
           Text(selected?.displayName ?? "未选择设备")
-            .font(.system(size: 17, weight: .bold))
-            .tracking(-0.4)
+            .font(.system(size: 21, weight: .semibold))
             .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
         }
+        .layoutPriority(1)
         Spacer(minLength: 0)
+          .frame(height: 46)
+          .background(alignment: .trailing) {
+            if isRouting {
+              SoundRibbon(style: style)
+                .allowsHitTesting(false)
+                .frame(maxWidth: 184)
+                .padding(.trailing, -20)
+            }
+          }
       }
       if let selected {
-        deviceVolume(selected, inHero: true)
+        deviceVolume(selected, isMaster: true)
       }
       if !isRouting {
         Text(model.routeStatus)
-          .font(.system(size: 11))
+          .font(.system(size: 12))
           .foregroundStyle(style.muted)
       }
     }
-    .padding(11)
+    .padding(.horizontal, 20)
+    .padding(.top, 19)
+    .padding(.bottom, 12)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background {
-      shape
-        .fill(LinearGradient(
-          colors: [style.heroStart, style.heroEnd], startPoint: .leading, endPoint: .trailing
-        ))
-        .overlay {
-          shape.fill(EllipticalGradient(
-            colors: [style.heroGlow, style.heroGlow.opacity(0)],
-            center: UnitPoint(x: 1, y: 0.05),
-            startRadiusFraction: 0,
-            endRadiusFraction: 0.78
-          ))
-        }
-        .overlay { shape.strokeBorder(style.heroBorder) }
+    .background(alignment: .topTrailing) {
+      ZStack(alignment: .topTrailing) {
+        LinearGradient(colors: [style.wash, style.panel], startPoint: .top, endPoint: .bottom)
+        RadialGradient(
+          colors: [style.glow.opacity(0.7), .clear], center: .topTrailing,
+          startRadius: 0, endRadius: 166
+        )
+        .mask(
+          LinearGradient(
+            colors: [.black, .black.opacity(0.6), .clear],
+            startPoint: .top, endPoint: .bottom))
+      }
+      .allowsHitTesting(false)
     }
     .help(model.routeStatus)
   }
 
-  @ViewBuilder
-  private var deviceList: some View {
-    if model.devices.count > 5 {
-      ScrollView { deviceRows }
-        .frame(height: 175)
-    } else {
-      deviceRows
-    }
-  }
-
   private var deviceRows: some View {
-    VStack(spacing: 3) {
+    VStack(spacing: 0) {
       ForEach(model.devices) { row in
         let selected = model.selectedUID == row.id
+        let locked = model.manualLockedUID == row.id
+        let detail = row.isOnline ? deviceType(row) : "离线"
         Button {
           model.select(row.id)
         } label: {
-          HStack(spacing: 7) {
-            symbolTile(deviceSymbol(row), size: 27, iconSize: 14, radius: 8)
-              .opacity(row.isOnline ? 1 : 0.62)
+          HStack(spacing: 9) {
+            Image(systemName: deviceSymbol(row))
+              .font(.system(size: 15, weight: .medium))
+              .foregroundStyle(selected ? style.accent : style.muted)
+              .frame(width: 24)
             Text(row.displayName)
-              .font(.system(size: 12, weight: .semibold))
+              .font(.system(size: 13, weight: selected ? .semibold : .medium))
               .foregroundStyle(row.isOnline ? style.ink : style.muted)
               .lineLimit(1)
             Spacer(minLength: 4)
-            Text(row.isOnline ? deviceType(row) : "离线")
-              .font(.system(size: 11))
+            Text(detail)
+              .font(.system(size: 11.5))
               .foregroundStyle(style.muted)
             if selected {
-              (model.manualLockedUID == row.id ? RouterPanelIcon.lock : .check)
-                .view(size: 13)
+              Image(systemName: locked ? "lock.fill" : "checkmark")
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(style.accent)
                 .frame(width: 15)
             } else {
@@ -190,16 +209,17 @@ struct RouterMenuView: View {
                 .accessibilityHidden(true)
             }
           }
-          .padding(.horizontal, 6)
-          .frame(height: 33)
-          .background(selected ? style.tint : .clear, in: RoundedRectangle(cornerRadius: 8))
-          .contentShape(RoundedRectangle(cornerRadius: 8))
+          .padding(.leading, 7)
+          .padding(.trailing, 10)
+          .frame(height: style.rowHeight)
+          .background(selected ? style.tint : .clear, in: RoundedRectangle(cornerRadius: 10))
+          .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(RouterPanelButtonStyle())
         .disabled(!row.isOnline)
         .accessibilityLabel(row.displayName)
-        .accessibilityValue(row.isOnline ? (selected ? "已选择" : deviceType(row)) : "离线")
-        .help(row.displayName)
+        .accessibilityValue(selected ? (locked ? "手动锁定" : "已选择") : detail)
+        .help(row.isOnline ? "手动锁定 \(row.displayName)" : row.displayName)
       }
     }
   }
@@ -207,118 +227,145 @@ struct RouterMenuView: View {
   private var footer: some View {
     VStack(spacing: 0) {
       rule
-      HStack(spacing: 4) {
-        if model.driverState.isChanging {
-          ProgressView()
-            .controlSize(.mini)
-        } else {
-          Circle()
-            .fill(model.driverState.isCompatibleForRouting ? style.success : style.muted)
-            .frame(width: 6, height: 6)
-            .accessibilityHidden(true)
-        }
-        Text(model.driverState.isCompatibleForRouting ? "驱动已安装" : "驱动 · \(model.driverState.description)")
-          .foregroundStyle(style.muted)
-          .lineLimit(2)
-          .fixedSize(horizontal: false, vertical: true)
-          .help(model.driverState.description)
-        Spacer(minLength: 0)
+      HStack(spacing: 6) {
+        RouterPanelIcon.audioLines.view(size: 16)
+          .foregroundStyle(style.accent)
+        Text("SpeakerRouter")
+          .font(.system(size: 12, weight: .semibold))
+        Spacer(minLength: 4)
         if showingSettings {
           Button {
             NSApplication.shared.terminate(nil)
           } label: {
             Label("退出", systemImage: "power")
+              .padding(.horizontal, 5)
+              .frame(height: 28)
+              .contentShape(Rectangle())
           }
-          .buttonStyle(.borderless)
         } else {
-          Button {
-            model.useAutomaticRouting()
-          } label: {
-            HStack(spacing: 4) {
-              RouterPanelIcon.bolt.view(size: 13)
-              Text("自动选择")
-            }
-            .foregroundStyle(style.accent)
-            .padding(.horizontal, 6)
-            .frame(height: 25)
-            .background(style.tint, in: RoundedRectangle(cornerRadius: 6))
-            .contentShape(RoundedRectangle(cornerRadius: 6))
+          if model.driverState.isChanging {
+            ProgressView().controlSize(.mini)
+          } else {
+            Circle()
+              .fill(model.driverState.isCompatibleForRouting ? style.success : style.muted)
+              .frame(width: 6, height: 6)
+              .accessibilityHidden(true)
           }
-          .buttonStyle(RouterPanelButtonStyle())
-          .disabled(model.manualLockedUID == nil)
+          Text(
+            model.driverState.isCompatibleForRouting
+              ? "驱动已安装" : "驱动 · \(model.driverState.description)"
+          )
+          .font(.system(size: 11))
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+          .help(model.driverState.description)
+          Button {
+            showingSettings = true
+          } label: {
+            Image(systemName: "gearshape")
+              .font(.system(size: 15, weight: .medium))
+              .frame(width: 28, height: 28)
+              .contentShape(Rectangle())
+          }
+          .accessibilityLabel("设置")
+          .help("设置")
         }
-        Button {
-          showingSettings.toggle()
-          confirmingDriverUninstall = false
-        } label: {
-          (showingSettings ? RouterPanelIcon.back : .settings)
-            .view(size: 15)
-            .foregroundStyle(style.muted)
-            .frame(width: 27, height: 27)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(showingSettings ? "返回" : "设置")
-        .help(showingSettings ? "返回" : "设置")
       }
-      .font(.system(size: 11))
-      .padding(.horizontal, 10)
-      .padding(.vertical, 6)
+      .foregroundStyle(style.muted)
+      .buttonStyle(RouterPanelButtonStyle())
+      .padding(.leading, 20)
+      .padding(.trailing, 12)
+      .padding(.vertical, 7)
     }
+    .background { Rectangle().fill(style.footer) }
   }
 
   private var settings: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Toggle(
-        "登录时自动启动",
-        isOn: Binding(
-          get: { model.launchAtLoginEnabled },
-          set: { model.setLaunchAtLogin($0) }
-        )
-      )
-      .toggleStyle(.switch)
-      .controlSize(.small)
-
-      Divider()
-      DisclosureGroup("设备顺序与音量", isExpanded: $showingDevicePreferences) {
-        if model.devices.isEmpty {
-          Text("暂无设备")
-            .foregroundStyle(.secondary)
-            .padding(.top, 8)
-        } else if model.devices.count > 4 {
-          ScrollView {
-            devicePreferences
-              .padding(.top, 8)
-          }
-          .frame(height: 205)
-        } else {
-          devicePreferences
-            .padding(.top, 8)
+      HStack(spacing: 6) {
+        Button {
+          showingSettings = false
+          confirmingDriverUninstall = false
+        } label: {
+          RouterPanelIcon.back.view(size: 19)
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(RouterPanelButtonStyle())
+        .accessibilityLabel("返回")
+        .help("返回")
+        Text("设置")
+          .font(.system(size: 17, weight: .semibold))
+        Spacer()
+      }
+      .padding(.horizontal, 12)
+      .padding(.top, 13)
+      .padding(.bottom, 2.5)
+      .background {
+        LinearGradient(colors: [style.wash, style.panel], startPoint: .top, endPoint: .bottom)
       }
 
-      Divider()
-      driverSettings
-      if let error = model.lastError {
-        errorMessage(error)
+      VStack(alignment: .leading, spacing: 13) {
+        HStack {
+          Text("登录时自动启动")
+            .accessibilityHidden(true)
+          Spacer()
+          Toggle(
+            "登录时自动启动",
+            isOn: Binding(
+              get: { model.launchAtLoginEnabled },
+              set: { model.setLaunchAtLogin($0) }
+            )
+          )
+          .toggleStyle(.switch)
+          .labelsHidden()
+          .controlSize(.small)
+        }
+
+        rule
+        VStack(alignment: .leading, spacing: 8) {
+          Text("设备顺序与音量")
+            .font(.system(size: 13, weight: .medium))
+            .accessibilityAddTraits(.isHeader)
+          if model.devices.isEmpty {
+            Text("暂无设备")
+              .foregroundStyle(style.muted)
+          } else {
+            Text("自动路由优先使用排在最前的在线设备")
+              .font(.system(size: 11.5))
+              .foregroundStyle(style.muted)
+            if model.devices.count > 4 {
+              ScrollView { devicePreferences }
+                .frame(height: 220)
+            } else {
+              devicePreferences
+            }
+          }
+        }
+        rule
+        driverSettings
       }
+      .padding(.horizontal, 20)
+      .padding(.bottom, 16)
     }
-    .padding(14)
   }
 
   private var devicePreferences: some View {
-    VStack(spacing: 8) {
+    VStack(spacing: 10) {
       ForEach(Array(model.devices.enumerated()), id: \.element.id) { index, row in
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
           HStack {
+            Image(systemName: deviceSymbol(row))
+              .foregroundStyle(style.muted)
+              .frame(width: 18)
             Text(row.displayName)
-              .font(.subheadline)
+              .font(.system(size: 12.5, weight: .medium))
               .lineLimit(1)
               .help(row.displayName)
             if !row.isOnline {
               Text("离线")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(style.muted)
             }
             Spacer()
             moveButton(row, offset: -1, disabled: index == 0)
@@ -336,9 +383,11 @@ struct RouterMenuView: View {
       model.move(row.id, offset: offset)
     } label: {
       Image(systemName: offset < 0 ? "chevron.up" : "chevron.down")
-        .frame(width: 22, height: 20)
+        .font(.system(size: 11, weight: .semibold))
+        .frame(width: 24, height: 22)
+        .contentShape(Rectangle())
     }
-    .buttonStyle(.borderless)
+    .buttonStyle(RouterPanelButtonStyle())
     .disabled(disabled)
     .accessibilityLabel("\(action) \(row.displayName)")
     .help("\(action) \(row.displayName)")
@@ -348,11 +397,11 @@ struct RouterMenuView: View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
         Text("音频驱动")
-          .font(.subheadline.weight(.semibold))
+          .font(.system(size: 13, weight: .medium))
         Spacer()
         Text(model.driverState.description)
           .font(.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(style.muted)
       }
 
       if model.driverState.primaryActionTitle != nil || model.driverState.canUninstall {
@@ -364,7 +413,7 @@ struct RouterMenuView: View {
             if confirmingDriverUninstall {
               Text("确认卸载？")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(style.muted)
               Button("确认", role: .destructive) {
                 confirmingDriverUninstall = false
                 model.uninstallDriver()
@@ -380,58 +429,44 @@ struct RouterMenuView: View {
     }
   }
 
-  private func deviceVolume(_ row: RoutableOutputDevice, inHero: Bool = false) -> some View {
+  private func deviceVolume(_ row: RoutableOutputDevice, isMaster: Bool = false) -> some View {
     let percent = Int((row.preference.volume * 100).rounded())
     return HStack(spacing: 7) {
-      RouterPanelIcon.volume.view(size: 15)
+      RouterPanelIcon.volume.view(size: isMaster ? 18 : 15)
         .foregroundStyle(style.muted)
       RouterVolumeSlider(
         value: Binding(
           get: { row.preference.volume },
           set: { model.setVolume($0, for: row.id) }
         ),
-        maximum: 1,
+        kind: isMaster ? .master : .device,
         label: "\(row.displayName) 音量",
         percent: percent,
-        style: style,
-        inHero: inHero
+        style: style
       )
-      .frame(height: 19)
+      .frame(height: isMaster ? 22 : 20)
       Text("\(percent)%")
-        .font(.system(size: 11, weight: .semibold).monospacedDigit())
-        .frame(width: 36, alignment: .trailing)
+        .font(.system(size: isMaster ? 14 : 12, weight: .semibold).monospacedDigit())
+        .frame(width: isMaster ? 43 : 39, alignment: .trailing)
         .accessibilityHidden(true)
     }
   }
 
-  private func errorMessage(_ error: String) -> some View {
-    Label(error, systemImage: "exclamationmark.triangle")
-      .font(.caption)
-      .foregroundStyle(.red)
-      .textSelection(.enabled)
-  }
-
-  private func symbolTile(
-    _ icon: RouterPanelIcon, size: CGFloat, iconSize: CGFloat, radius: CGFloat, inHero: Bool = false
-  ) -> some View {
-    icon.view(size: iconSize)
-      .foregroundStyle(style.accent)
-      .frame(width: size, height: size)
-      .background(inHero ? style.heroTile : style.tint, in: RoundedRectangle(cornerRadius: radius))
-  }
-
-  private func deviceSymbol(_ row: RoutableOutputDevice) -> RouterPanelIcon {
+  private func deviceSymbol(_ row: RoutableOutputDevice) -> String {
     switch row.preference.kind {
-    case .headphones: .headphones
-    case .display: .monitor
-    case .builtInSpeaker: .laptop
-    case .other: .speaker
+    case .headphones:
+      if row.displayName.localizedCaseInsensitiveContains("AirPods Pro") { return "airpodspro" }
+      if row.displayName.localizedCaseInsensitiveContains("AirPods Max") { return "airpodsmax" }
+      if row.displayName.localizedCaseInsensitiveContains("AirPods") { return "airpods" }
+      return "headphones"
+    case .display: return "display"
+    case .builtInSpeaker: return "laptopcomputer"
+    case .other: return "hifispeaker"
     }
   }
 
   private func deviceType(_ row: RoutableOutputDevice) -> String {
-    if row.preference.kind == .display { return "显示器" }
-    return switch row.preference.transport {
+    switch row.preference.transport {
     case .bluetooth, .bluetoothLE: "蓝牙"
     case .builtIn: "内建"
     case .usb: "USB"
@@ -449,8 +484,38 @@ struct RouterMenuView: View {
   }
 }
 
-private struct RouterPanelButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.opacity(configuration.isPressed ? 0.72 : 1)
+// A static, decorative set of curves, independent of the audio signal.
+private struct SoundRibbon: View {
+  let style: RouterPanelStyle
+
+  var body: some View {
+    Canvas { context, size in
+      let w = size.width
+      guard w > 90 else { return }
+      let stroke = GraphicsContext.Shading.linearGradient(
+        Gradient(colors: [
+          style.accent.opacity(0), style.accent.opacity(0.26), style.accent.opacity(0.14),
+        ]),
+        startPoint: .zero, endPoint: CGPoint(x: w, y: 0)
+      )
+      for index in 0...17 {
+        let t = CGFloat(index) / 17
+        let y = 37 + 11 * sin(4.0 * t)
+        let offset = 17 - 45 * t
+        var line = Path()
+        line.move(to: CGPoint(x: 0, y: 38))
+        line.addCurve(
+          to: CGPoint(x: w * 0.52, y: y),
+          control1: CGPoint(x: w * 0.24, y: 3 + t * 40),
+          control2: CGPoint(x: w * 0.35, y: y - offset))
+        line.addCurve(
+          to: CGPoint(x: w, y: 12 + 35 * t),
+          control1: CGPoint(x: w * 0.69, y: y + offset),
+          control2: CGPoint(x: w * 0.81, y: 5 - 8 * t))
+        context.stroke(line, with: stroke, lineWidth: 0.7)
+      }
+    }
+    .frame(height: 64)
+    .accessibilityHidden(true)
   }
 }

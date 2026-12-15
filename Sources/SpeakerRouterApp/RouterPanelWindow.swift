@@ -2,15 +2,14 @@ import AppKit
 import SwiftUI
 
 // Own the complete window surface so no system menu material or insets surround
-// the panel. The hosting controller reports size changes when its content changes.
+// the panel. Let SwiftUI report its natural height independently of the current frame.
 @MainActor
 final class RouterPanelWindow: NSPanel {
   private let hostingController: NSHostingController<AnyView>
-  private var sizeObservation: NSKeyValueObservation?
   var anchor: (() -> (button: NSRect, screen: NSRect)?)?
 
   init<Content: View>(content: Content) {
-    hostingController = NSHostingController(rootView: AnyView(content))
+    hostingController = NSHostingController(rootView: AnyView(EmptyView()))
     super.init(
       contentRect: .zero,
       styleMask: [.borderless, .nonactivatingPanel],
@@ -27,7 +26,19 @@ final class RouterPanelWindow: NSPanel {
     collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     animationBehavior = .none
     hostingController.safeAreaRegions = []
-    hostingController.sizingOptions = [.preferredContentSize]
+    hostingController.sizingOptions = []
+    hostingController.rootView = AnyView(
+      content
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGSize.self) {
+          $0.size
+        } action: { [weak self] size in
+          // Avoid changing the AppKit frame during the SwiftUI layout pass.
+          Task { @MainActor [weak self] in
+            self?.fitContent(size)
+          }
+        }
+    )
 
     let container = NSView()
     let hostingView = hostingController.view
@@ -35,11 +46,6 @@ final class RouterPanelWindow: NSPanel {
     container.addSubview(hostingView)
     contentView = container
 
-    sizeObservation = hostingController.observe(\.preferredContentSize, options: [.new]) {
-      [weak self] _, change in
-      guard let size = change.newValue else { return }
-      Task { @MainActor [weak self] in self?.fitContent(size) }
-    }
     fitContent(hostingController.sizeThatFits(in: NSSize(width: 408, height: 10_000)))
   }
 
@@ -56,11 +62,14 @@ final class RouterPanelWindow: NSPanel {
       return
     }
     let size = NSSize(width: ceil(size.width), height: ceil(size.height))
-    var frame = NSRect(origin: NSPoint(x: self.frame.minX, y: self.frame.maxY - size.height), size: size)
+    var frame = NSRect(
+      origin: NSPoint(x: self.frame.minX, y: self.frame.maxY - size.height), size: size)
     if let (button, screen) = anchor?() {
-      frame.origin.x = min(max(button.midX - size.width / 2, screen.minX + 6), screen.maxX - size.width - 6)
+      frame.origin.x = min(
+        max(button.midX - size.width / 2, screen.minX + 6), screen.maxX - size.width - 6)
       frame.origin.y = max(screen.minY + 6, button.minY - 6 - size.height)
     }
+    guard frame != self.frame else { return }
     setFrame(frame, display: isVisible)
     hostingController.view.frame = contentView?.bounds ?? .zero
     invalidateShadow()
