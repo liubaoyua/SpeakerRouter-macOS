@@ -13,9 +13,14 @@ adapter_output_root="${project_dir}/DerivedData/MediaRemoteAdapterBuild"
 cd "${project_dir}"
 "${project_dir}/Scripts/build-driver.sh" "${driver_output_root}"
 "${project_dir}/Scripts/build-mediaremote-adapter.sh" "${adapter_output_root}"
-swift build -c release --product SpeakerRouterApp
-swift build -c release --product SpeakerRouterGuard
-swift build -c release --product SpeakerRouterBluetoothRecovery
+build_args=(-c release)
+if [[ ${UNIVERSAL:-0} == 1 ]]; then
+  build_args+=(--arch arm64 --arch x86_64)
+fi
+for product in SpeakerRouterApp SpeakerRouterGuard SpeakerRouterBluetoothRecovery; do
+  swift build "${build_args[@]}" --product "$product"
+done
+bin_dir=$(swift build "${build_args[@]}" --show-bin-path)
 
 mkdir -p \
   "${contents}/MacOS" \
@@ -23,11 +28,11 @@ mkdir -p \
   "${contents}/Frameworks" \
   "${contents}/Resources/MediaRemoteAdapter" \
   "${contents}/Resources/ThirdPartyLicenses"
-cp "${project_dir}/.build/release/SpeakerRouterApp" \
+cp "${bin_dir}/SpeakerRouterApp" \
   "${contents}/MacOS/SpeakerRouterApp"
-cp "${project_dir}/.build/release/SpeakerRouterGuard" \
+cp "${bin_dir}/SpeakerRouterGuard" \
   "${contents}/Helpers/SpeakerRouterGuard"
-cp "${project_dir}/.build/release/SpeakerRouterBluetoothRecovery" \
+cp "${bin_dir}/SpeakerRouterBluetoothRecovery" \
   "${contents}/Helpers/SpeakerRouterBluetoothRecovery"
 /usr/bin/ditto "${driver_output_root}/SpeakerRouterHAL.driver" \
   "${contents}/Resources/SpeakerRouterHAL.driver"
@@ -35,6 +40,9 @@ cp "${project_dir}/.build/release/SpeakerRouterBluetoothRecovery" \
   "${contents}/Frameworks/MediaRemoteAdapter.framework"
 cp "${project_dir}/ThirdParty/mediaremote-adapter/bin/mediaremote-adapter.pl" \
   "${contents}/Resources/MediaRemoteAdapter/mediaremote-adapter.pl"
+cp "${project_dir}/LICENSE" "${contents}/Resources/ThirdPartyLicenses/SpeakerRouter-LICENSE"
+cp "${project_dir}/Driver/SpeakerRouterHAL/LICENSE.txt" \
+  "${contents}/Resources/ThirdPartyLicenses/NullAudio-LICENSE"
 cp "${project_dir}/ThirdParty/mediaremote-adapter/LICENSE" \
   "${contents}/Resources/ThirdPartyLicenses/MediaRemoteAdapter-LICENSE"
 cp "${project_dir}/ThirdParty/lucide/LICENSE" \
