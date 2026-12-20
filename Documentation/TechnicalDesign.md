@@ -43,8 +43,8 @@ clients by a shared WebKit helper bundle ID. If macOS does not provide a usable
 responsible PID or an embedded helper path, that client remains separate.
 
 The driver is installed under `/Library/Audio/Plug-Ins/HAL`. Local builds are
-universal (`arm64` and `x86_64`) and ad-hoc signed. Public binary distribution
-requires Developer ID signing and notarization.
+universal (`arm64` and `x86_64`) and ad-hoc signed. Release DMGs also use ad-hoc
+signing. They have no Developer ID signature or Apple notarization.
 
 ### AudioRelayEngine
 

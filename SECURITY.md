@@ -2,8 +2,11 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest source revision. Prebuilt public
-releases are not currently provided.
+Security fixes are applied to the latest source revision. DMGs on GitHub Releases
+use ad-hoc signing without a Developer ID certificate or Apple notarization.
+Compare the downloaded DMG with its release SHA256. A matching hash does
+not establish publisher identity or guarantee safety. Stop if macOS reports
+damage or malware. See [Apple’s guidance](https://support.apple.com/102445).
 
 ## Reporting a vulnerability
 

@@ -8,9 +8,13 @@ SpeakerRouter 是一个 macOS 菜单栏应用。它把系统声音发送到优�
 可用输出设备，支持按应用独立调节音量，也能用系统音量键控制 HDMI、
 DisplayPort 等设备的输出音量。
 
+[项目官网](https://liubaoyua.github.io/SpeakerRouter-macOS/) · [下载 DMG 和 SHA256](https://github.com/liubaoyua/SpeakerRouter-macOS/releases/latest) · [图文安装指南](https://liubaoyua.github.io/SpeakerRouter-macOS/#install)
+
 > [!IMPORTANT]
-> 当前项目适合自行构建和测试。构建产物使用 ad-hoc 签名，尚未提供 Developer
-> ID 签名、notarization 或自动更新。虚拟音频驱动需要管理员授权安装。
+> 适用于 macOS 14 及以上，通用安装包包含 arm64 和 x86_64。应用使用 ad-hoc 临时签名，
+> 无 Developer ID 签名，未经过 Apple 公证。请核对来源和校验值。若提示已损坏、
+> 会损坏电脑或检测到恶意软件，请停止安装。参见 [Apple 安全提醒说明](https://support.apple.com/zh-cn/102445)。
+> 虚拟音频驱动需要管理员授权安装。
 
 ## 界面截图
 
@@ -51,7 +55,7 @@ DisplayPort 等设备的输出音量。
 ## 系统要求
 
 - macOS 14 或更高版本。
-- Xcode 26 或兼容 Swift 6.2 的工具链。
+- 仅从源码构建时需要 Xcode 26 或兼容 Swift 6.2 的工具链和下列 CMake 工具。
 - CMake 3.15 或更高版本，用于构建 MediaRemote Adapter。
 - Apple Silicon 或 Intel Mac。
 - 安装驱动时需要管理员权限。
@@ -98,9 +102,11 @@ swift test
 AirPods 重连助手，并对最终 App bundle 执行 ad-hoc 签名。构建过程不会安装 App
 或修改系统驱动目录。
 
+发布通用 DMG 时，另需 Python 3.11+。运行 `./Scripts/package-dmg.sh`，详见[发布流程](Documentation/Releasing.md)。
+
 ## 安装和使用
 
-1. 将 `DerivedData/Products/SpeakerRouter.app` 复制到 `/Applications`。
+1. 校验下载的 DMG，双击打开，将 SpeakerRouter 拖入 Applications 文件夹，复制完成后推出磁盘映像。自行构建时可将 `DerivedData/Products/SpeakerRouter.app` 复制到 `/Applications`。
 2. 打开 SpeakerRouter，点击菜单栏图标打开面板。
 3. 点右下角的设置图标，在「音频驱动」里点「安装驱动」。已有旧版驱动时点「更新驱动」。
 4. 通过管理员授权后，等待 Core Audio 服务恢复。
@@ -178,7 +184,7 @@ AirPods 是当前物理输出时，App 会检测佩戴状态。如果音频输�
   App 会回退到用音频帧判断播放状态。
 - AirPods 佩戴检测依赖蓝牙广播和 `bluetoothd` 的内部日志格式。佩戴检测已在
   AirPods 4 上验证，自动重连在不同机型和 macOS 版本上的行为仍需实测。
-- 公共二进制发布前仍需 Developer ID 签名和 notarization。
+- 暂无自动更新。请退出旧版，用新版替换应用并按需更新驱动。
 
 遇到无声、驱动状态不一致或菜单栏未出现时，请先查看
 [Troubleshooting](Documentation/Troubleshooting.md)。

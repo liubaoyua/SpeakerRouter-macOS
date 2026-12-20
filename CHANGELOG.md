@@ -4,6 +4,12 @@ All notable changes are documented in this file.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-20
+
+- Publish the first ad-hoc signed universal DMG and a Chinese installation guide.
+- Fix an empty settings window on login and animate the sound ribbon with
+  output peaks while the menu is visible.
+
 - Redesign the menu bar panel around the current output and master volume.
   The panel follows the system appearance, shows app icons, and marks
   muted apps and the 100% gain position.
