@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SpeakerRouter — 在 Mac 上用音量键控制 HDMI 显示器</title>
+  <meta name="description" content="开源的 macOS 菜单栏音频工具。用键盘控制 HDMI 和 DisplayPort 输出音量，为每个应用单独调音，按优先级自动切换输出设备。">
+  <link rel="icon" href="icon.webp">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body id="top">
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6m-3-3v3"/></symbol>
+      <symbol id="laptop" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="1.5"/><path d="M1 19h22"/></symbol>
+      <symbol id="buds" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+        <path d="M6 2.5c-3.1 0-5 1.9-5 4.6 0 2.5 1.8 4.1 4 4.5v8.2a1.7 1.7 0 0 0 3.4 0v-9C10 10 11 8.6 11 7c0-2.8-2-4.5-5-4.5ZM3 6c.6-.3 2 .7 2.4 2 .4 1.5-.7 2.3-1.7 1.5C2.7 8.7 2 6.6 3 6ZM18 2.5c3.1 0 5 1.9 5 4.6 0 2.5-1.8 4.1-4 4.5v8.2a1.7 1.7 0 0 1-3.4 0v-9C14 10 13 8.6 13 7c0-2.8 2-4.5 5-4.5ZM21 6c-.6-.3-2 .7-2.4 2-.4 1.5.7 2.3 1.7 1.5 1-.8 1.7-2.9.7-3.5Z" fill-rule="evenodd"/>
+      </symbol>
+      <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a6 6 0 0 1 0 7m3-10a10 10 0 0 1 0 13"/></symbol>
+      <symbol id="muted" viewBox="0 0 24 24"><path d="M4 4l16 16M9.8 6.8 12 5v4m0 5v5l-5-4H3V9h3m10-.5a6 6 0 0 1 1 4m2-7a10 10 0 0 1 2 10"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" stroke-width="2.5"/></symbol>
+      <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+      <symbol id="lines" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-8v6" stroke-width="2.4"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" stroke-width="2"/></symbol>
+      <symbol id="apple" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+        <path d="M14 4.6c1-1.2 1.6-2.6 1.5-4-1.4.1-2.9.9-3.8 2C10.9 3.5 10.2 5 10.4 6c1.4.2 2.7-.5 3.6-1.4Zm6.9 12.1c-.4 1.4-1 2.3-1.8 3.5-1.2 1.7-2.3 3.1-4 3.1-1.5 0-1.9-.9-3.8-.9s-2.6.9-4 .9c-1.5 0-2.7-1.4-3.8-3C.4 16 0 10.2 3.5 7.7c1.6-1.2 3.4-1.4 5.4-.7 1 .4 1.8.8 2.6.8s2.2-.8 3.6-1.1c2.4-.5 4.5.5 5.6 2.2-4.2 2.4-3.1 6.4.2 7.8Z" transform="translate(1 0)"/>
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+        <path d="M12 .8A11.5 11.5 0 0 0 8.4 23.2c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.7.4-1.2.7-1.5-2.6-.3-5.4-1.3-5.4-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.2-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.9 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.6.3 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.4 5.7.5.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .8Z"/>
+      </symbol>
+      <symbol id="speaker" viewBox="0 0 32 26"><path fill="currentColor" stroke="none" d="M3 9h4l6.5-5.3c.8-.7 1.5-.5 1.5.6v17.4c0 1.1-.7 1.3-1.5.6L7 17H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/></symbol>
+      <symbol id="low" viewBox="0 0 32 26"><use href="#speaker"/><path d="M19 9a6 6 0 0 1 0 8"/></symbol>
+      <symbol id="high" viewBox="0 0 32 26"><use href="#low"/><path d="M22 6a10 10 0 0 1 0 14m3-17a14 14 0 0 1 0 20"/></symbol>
+      <linearGradient id="ribbon"><stop stop-color="#208dff" stop-opacity="0"/><stop offset=".58" stop-color="#208dff"/><stop offset="1" stop-color="#2d9dff" stop-opacity=".45"/></linearGradient>
+    </defs>
+  </svg>
+
+  <main>
+  <div class="intro">
+    <svg class="wave" viewBox="0 0 1440 640" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <header class="wrap">
+      <a class="brand" href="#top"><img src="icon.webp" alt="" width="44" height="44">SpeakerRouter</a>
+      <nav id="nav" aria-label="主导航">
+        <a href="#features">功能介绍</a><a href="#story">项目起源</a><a href="#install">安装指南</a><a href="#faq">常见问题</a>
+      </nav>
+      <div class="tools">
+        <button id="theme" aria-label="切换深色外观">
+          <svg class="moon" viewBox="0 0 24 24"><path d="M20.9 13.6A9 9 0 0 1 10.4 3.1 9 9 0 1 0 20.9 13.6Z"/></svg>
+          <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+        </button>
+        <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="导航菜单"><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg></button>
+      </div>
+    </header>
+    <div class="hero wrap">
+      <div class="copy">
+        <div class="eyebrow"><svg><use href="#lines"/></svg>macOS 菜单栏音频工具</div>
+        <h1>接上 HDMI，<br><span>音量键照常用。</span></h1>
+        <p>用 Mac 键盘调节 HDMI 和 DisplayPort 的输出音量。<br>还能为每个应用单独调音，自动切换耳机和扬声器。</p>
+        <div class="actions">
+          <a class="button primary" data-dmg href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.7.0/SpeakerRouter-0.7.0.dmg"><svg><use href="#apple"/></svg>下载 macOS 版</a>
+          <a class="button" href="https://github.com/liubaoyua/SpeakerRouter-macOS"><svg><use href="#github"/></svg>查看源代码</a>
+        </div>
+        <small><a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.7.0">v0.7.0</a> <b>·</b> macOS 14+ <b>·</b> Apple Silicon / Intel <b>·</b> 免费开源</small>
+        <a class="install-link" href="#install">尚未通过 Apple 公证，查看安装指南 <svg><use href="#arrow"/></svg></a>
+      </div>
+
+      <section class="demo" aria-label="音频面板互动演示，不影响系统音量">
+        <div class="panel">
+          <div class="current">
+            <svg class="ribbon" viewBox="0 0 184 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="disc"><svg><use href="#monitor"/></svg></div>
+            <div aria-live="polite">当前输出 · <span id="mode">自动路由</span><strong id="output">HDMI 显示器</strong></div>
+          </div>
+          <div class="master">
+            <button aria-label="输出静音" aria-pressed="false"><svg><use href="#sound"/></svg></button>
+            <input type="range" aria-label="输出音量" value="64" max="100">
+            <output>64%</output>
+          </div>
+          <div class="row-title">输出设备<button id="auto" hidden>恢复自动选择</button></div>
+          <div id="devices"></div>
+          <div class="row-title apps-title">应用音量</div>
+          <div id="apps"></div>
+          <div class="bar">
+            <svg><use href="#lines"/></svg> SpeakerRouter
+            <span>互动演示</span>
+            <button id="restart" title="重置演示" aria-label="重置演示"><svg><use href="#reset"/></svg></button>
+          </div>
+        </div>
+        <div class="keys" role="group" aria-label="模拟 Mac 音量键">
+          <button aria-label="F10 静音" aria-pressed="false" title="模拟静音"><svg><use href="#speaker" x="6"/></svg>F10</button>
+          <button aria-label="F11 减小音量" title="模拟减小音量"><svg><use href="#low" x="4"/></svg>F11</button>
+          <button aria-label="F12 增大音量" title="模拟增大音量"><svg><use href="#high"/></svg>F12</button>
+        </div>
+        <noscript>请启用 JavaScript 体验音频面板演示。</noscript>
+      </section>
+    </div>
+  </div>
+
+  <section class="wrap block" id="features">
+    <h2>一个菜单栏，管好所有声音。</h2>
+    <div class="features">
+      <article>
+        <div class="art mix" aria-hidden="true">
+          <div><i class="app-icon music"></i><span></span>125%</div>
+          <div><i class="app-icon safari"></i><span></span>65%</div>
+        </div>
+        <h3>每个应用，单独调音</h3>
+        <p>开会时，把背景音乐调低一点。每个应用都能在 0–200% 之间独立调节，也能一键静音或恢复原音量。</p>
+      </article>
+      <article>
+        <div class="art route" aria-hidden="true">
+          <svg><use href="#laptop"/></svg><i></i><svg><use href="#buds"/></svg><i></i><svg><use href="#monitor"/></svg>
+        </div>
+        <h3>自动切换，记住音量</h3>
+        <p>按你的优先级选择在线设备，切换时恢复各自的音量。想固定用显示器播放？点一下就能锁定。</p>
+      </article>
+      <article>
+        <div class="art pause" aria-hidden="true">
+          <svg class="ribbon" viewBox="0 0 184 64"></svg>
+          <span><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="3" width="5" height="18" rx="2"/><rect x="14" y="3" width="5" height="18" rx="2"/></svg></span>
+        </div>
+        <h3>摘下 AirPods，暂停播放</h3>
+        <p>戴回耳机，等音频输出就绪后继续播放。只有 SpeakerRouter 暂停的内容才会自动续播。</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="story" class="wrap block">
+    <div class="desk" aria-hidden="true">
+      <div class="screen">
+        <svg class="ribbon" viewBox="0 0 184 64"></svg>
+        <div class="hud"><svg><use href="#high"/></svg><i></i></div>
+      </div>
+    </div>
+    <div>
+      <div class="eyebrow">项目起源</div>
+      <h2>只想把声音调小一点。</h2>
+      <p>我用 HDMI 把显示器接到 Mac 上，声音能正常播放，键盘上的音量键却失灵了。只是想把声音调小一点，怎么就不能像用 Mac 自带的扬声器时一样，按一下键就好？</p>
+      <p>这就是我做 SpeakerRouter 的起点。既然 Mac 无法直接控制这台显示器的音量，那就先在 Mac 上把音量调好，再把声音送到显示器。</p>
+    </div>
+  </section>
+
+  <section id="install" class="wrap block">
+    <div class="eyebrow">安装指南</div>
+    <h2>在 Mac 上开始使用</h2>
+    <p>需要 macOS 14 或更高版本。安装虚拟音频驱动时需要管理员授权，建议先结束通话和录音。</p>
+    <ol>
+      <li><h3>下载并拖入「应用程序」</h3>
+        <p><a data-dmg href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.7.0/SpeakerRouter-0.7.0.dmg">下载 DMG</a>，按下方说明核对文件。双击打开磁盘映像，把左侧的 SpeakerRouter 拖到右侧 Applications 文件夹。复制完成后，在访达侧边栏推出磁盘映像。</p>
+        <div class="dmg-art" role="img" aria-label="拖拽安装示意图。将左边的 SpeakerRouter 拖进右边的应用程序文件夹。">
+          <div><img src="icon.webp" alt="" loading="lazy">SpeakerRouter</div>
+          <div><svg viewBox="0 0 100 100"><path d="M4 26Q4 20 11 20H36L46 28H89Q96 28 96 35V76Q96 82 90 82H10Q4 82 4 76Z" fill="#359fe9"/><rect x="8" y="32" width="84" height="41" rx="4" fill="#fff"/><rect x="3" y="36" width="94" height="49" rx="6" fill="#73ceff"/><path d="M39 71 53 47M47 47 61 71M35 65H65" fill="none" stroke="#248bd1" stroke-width="4"/></svg>Applications</div>
+        </div>
+        <details id="checksum"><summary>如何核对 SHA256？</summary>
+          <p>从同一版本的 <a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.7.0">GitHub Release</a> 下载 <a id="sha" href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.7.0/SpeakerRouter-0.7.0.dmg.sha256">校验文件</a>。把两个原名文件放在「下载」文件夹，在「终端」中运行以下命令。</p>
+          <div class="terminal">
+            <div>Terminal<button id="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span aria-live="polite">复制命令</span></button></div>
+            <pre><code>cd ~/Downloads &amp;&amp; shasum -a 256 -c SpeakerRouter-0.7.0.dmg.sha256</code></pre>
+          </div>
+          <p>看到对应 DMG 文件名和 <code>OK</code> 表示文件与发布的校验值一致。这不能验证开发者身份，也不能保证软件安全。如果校验失败，请停止安装，核对版本和文件名，再从本项目重新下载。</p>
+        </details>
+      </li>
+      <li><h3>从「应用程序」首次打开</h3>
+        <p>双击 SpeakerRouter。项目未加入付费的 Apple Developer Program，采用临时签名（ad-hoc），没有 Developer ID 签名，也没有经过 Apple 公证。macOS 可能阻止打开，请先看清提示。</p>
+        <details id="first-open"><summary>无法验证开发者，或 Apple 无法检查是否含有恶意软件</summary>
+          <p>这表示系统无法确认应用的安全性。来源不明、无法确认文件完整或有任何疑虑时，请停止安装。只有在你确认文件来自本项目、没有被篡改且愿意承担风险时，才考虑为这个应用单独添加例外。</p>
+          <p>尝试打开后的一小时内，进入苹果菜单 → 系统设置 → 隐私与安全性（部分版本叫「隐私与安全」）。在「安全性」下找到 SpeakerRouter，点「仍要打开」。有些版本先显示「打开」。再次核对应用名称，按系统提示确认打开并验证身份。</p>
+          <p>如果没有这个选项，尤其是单位管理的 Mac，请联系管理员或停止安装。无需关闭系统安全保护。参见 <a href="https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac">Apple 的单个应用例外说明</a>。</p>
+        </details>
+        <details id="damaged"><summary>“App 已损坏，应该将它移到废纸篓”怎么办？</summary>
+          <p>先停止打开，不要使用上面的例外流程。下载不完整、应用包损坏、签名失效或文件遭篡改都有可能。删除可疑副本，从本项目 Release 重新下载并核对 SHA256。如果数值一致仍报错，请停止安装，向项目反馈系统版本和提示原文。</p>
+          <p>如果提示会损坏电脑、检测到恶意软件或系统自动移入废纸篓，请遵循系统提示，不要恢复运行。即使校验一致也不要放行。参见 <a href="https://support.apple.com/zh-cn/102445">Apple 对不同安全提醒的解释</a>。</p>
+        </details>
+      </li>
+      <li><h3>在菜单栏安装驱动</h3>
+        <p>点菜单栏的声波图标，点面板右下角的齿轮，在「音频驱动」下选「安装驱动」。系统需要管理员授权，才能把虚拟输出驱动写入系统音频插件目录并重启音频服务。声音会短暂中断，请等到面板显示「驱动已安装」。</p>
+      </li>
+      <li><h3>选中显示器，试试音量键</h3>
+        <p>连接 HDMI 显示器，在面板的「输出设备」中点选它。用键盘音量键调节总音量。让音乐或浏览器播放声音，再拖动「应用音量」里的对应滑杆。点喇叭可静音，点回转箭头可恢复到 100%。</p>
+      </li>
+    </ol>
+    <a class="more" href="https://github.com/liubaoyua/SpeakerRouter-macOS#安装和使用">完整使用说明 <svg><use href="#arrow"/></svg></a>
+  </section>
+
+  <section id="faq" class="wrap block">
+    <h2>常见问题</h2>
+    <details><summary>它会修改显示器的硬件音量吗？</summary><p>显示器的硬件音量保持不变。SpeakerRouter 通过虚拟音频输出接收系统声音，在本机调整增益后再发送到显示器。请先确认显示器本身没有静音。</p></details>
+    <details><summary>除了 HDMI，还支持哪些输出？</summary><p>支持 DisplayPort、内建扬声器、有线耳机、蓝牙、USB 和 AirPlay。部分设备的切换体验取决于对应的 Core Audio 驱动。不同 AirPods 型号的佩戴检测和自动重连表现也可能有所不同。</p></details>
+    <details><summary>需要麦克风权限吗？音频会上传吗？</summary><p>音频路由无需麦克风权限。声音在 Mac 上处理，应用不发起网络请求，也不收集遥测数据。AirPods 佩戴检测会用到蓝牙权限。</p></details>
+    <details><summary>安装后没有声音怎么办？</summary><p>先在 macOS「系统设置 → 声音」里检查输出设备，再确认 SpeakerRouter 的驱动状态、当前输出和应用静音状态。更多步骤见 <a href="https://github.com/liubaoyua/SpeakerRouter-macOS/blob/main/Documentation/Troubleshooting.md">故障排查指南</a>。</p></details>
+    <details><summary>如何更新应用和驱动？</summary>
+      <p>目前没有自动更新。下载并校验新版 DMG，在菜单栏面板的设置里退出旧版，再将新版拖进「应用程序」，选择替换并推出磁盘映像。打开新版，如果「音频驱动」显示「更新驱动」，点按并完成授权，等待声音恢复。版本一致时无需重装驱动。</p>
+    </details>
+    <details><summary>如何彻底卸载应用和虚拟音频驱动？</summary>
+      <p>先保留应用。在面板设置里关闭「登录时自动启动」，再选「音频驱动 → 卸载驱动」，按提示确认并完成管理员授权。等待音频服务恢复，确认系统声音输出中不再有 SpeakerRouter，选择正常的物理输出。然后从面板设置退出，移除「应用程序」中的 SpeakerRouter。</p>
+      <p>只删应用会留下驱动。若已误删应用，可从相同来源重新安装应用，再按上述步骤卸载驱动。</p>
+      <p>如需清除个人设置，退出后在访达按 ⇧⌘G，分别前往 <code>~/Library/Application Support/</code> 和 <code>~/Library/Preferences/</code>。只移除前者的 <code>SpeakerRouter</code> 文件夹和后者的 <code>com.liubaoyuan.SpeakerRouter.plist</code>（如存在）。这会清除设备顺序和应用音量偏好。</p>
+    </details>
+  </section>
+
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="icon.webp" alt="" width="36" height="36" loading="lazy">SpeakerRouter</a>
+    <a href="https://github.com/liubaoyua/SpeakerRouter-macOS/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/liubaoyua/SpeakerRouter-macOS/issues">反馈问题</a>
+    <a href="https://github.com/liubaoyua/SpeakerRouter-macOS">GitHub ↗</a>
+  </footer>
+</body>
+</html>
