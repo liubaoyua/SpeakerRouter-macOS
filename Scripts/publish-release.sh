@@ -34,7 +34,7 @@ swift test
 ./Scripts/package-dmg.sh
 check_source
 git tag -a "$tag" -m "SpeakerRouter $tag" "$commit"
-git push --atomic origin "$commit:refs/heads/main" "refs/tags/$tag"
+git push --atomic origin "${commit}:refs/heads/main" "refs/tags/$tag"
 {
   cat "$notes"
   printf '\n## SHA256\n\n```text\n'
