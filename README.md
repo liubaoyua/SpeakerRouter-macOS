@@ -12,8 +12,8 @@ DisplayPort 等设备的输出音量。
 
 > [!IMPORTANT]
 > 适用于 macOS 14 及以上，通用安装包包含 arm64 和 x86_64。应用使用 ad-hoc 临时签名，
-> 无 Developer ID 签名，未经过 Apple 公证。请核对来源和校验值。若提示已损坏、
-> 会损坏电脑或检测到恶意软件，请停止安装。参见 [Apple 安全提醒说明](https://support.apple.com/zh-cn/102445)。
+> 无 Developer ID 签名，未经过 Apple 公证。请核对来源和校验值。若仅提示「已损坏」，请查看[安装排查](#damaged)。
+> 若提示会损坏电脑或检测到恶意软件，请停止安装。参见 [Apple 安全提醒说明](https://support.apple.com/zh-cn/102445)。
 > 虚拟音频驱动需要管理员授权安装。
 
 ## 界面截图
@@ -109,6 +109,8 @@ AirPods 重连助手，并对最终 App bundle 执行 ad-hoc 签名。构建过�
 
 ## 安装和使用
 
+**v0.8.0 已实测**在全新 macOS 系统上首次打开应用，以及在 AirPods 原生直通和 HDMI 中转之间切换。
+
 1. 校验下载的 DMG，双击打开，将 SpeakerRouter 拖入 Applications 文件夹，复制完成后推出磁盘映像。自行构建时可将 `DerivedData/Products/SpeakerRouter.app` 复制到 `/Applications`。
 2. 打开 SpeakerRouter，点击菜单栏图标打开面板。
 3. 点右下角的设置图标，在「音频驱动」里点「安装驱动」。已有旧版驱动时点「更新驱动」。
@@ -133,6 +135,23 @@ Bundle ID 恢复设置。无法确认宿主的辅助进程各自显示，设置�
 
 使用 AirPods 录音或触发快捷指令时若遇到短暂断音，请查看
 [AirPods 播放中断排查](Documentation/Troubleshooting.md#airpods-playback-briefly-drops-when-recording-or-triggering-a-shortcut)。
+
+<a id="damaged"></a>
+
+### 提示「App 已损坏，无法打开」怎么办？
+
+**如果提示「会损坏你的电脑」、检测到恶意软件，或系统自动将应用移入废纸篓，请停止安装，不要执行以下命令。** 参见 [Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)。
+
+如果仅提示「已损坏」，先从本项目的 GitHub Release 重新下载 DMG，核对同一版本的 SHA256。校验通过后，将新副本拖入「应用程序」并重试。
+
+如果仍然报错，且你信任该副本、愿意承担跳过下载隔离检查的风险，可将下面两行一起复制到「终端」运行。第一行验证签名完整性，成功后第二行才会移除 SpeakerRouter 及其包内文件的隔离属性。临时签名不能证明开发者身份。
+
+```sh
+codesign --verify --deep --strict /Applications/SpeakerRouter.app &&
+xattr -dr com.apple.quarantine /Applications/SpeakerRouter.app
+```
+
+命令成功后，从「应用程序」重新打开 SpeakerRouter。移除隔离属性无法修复实际损坏的文件。若校验失败、命令报错或仍打不开，请停止安装并反馈 macOS 版本和错误原文。
 
 ## 卸载
 
