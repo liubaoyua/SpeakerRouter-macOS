@@ -1,5 +1,13 @@
 # Troubleshooting
 
+## App volume controls disappear after switching to headphones
+
+Check the route above the output name. In native mode, the device controls
+master volume and the relay is stopped. Turn off “优先使用原生直通” to restore
+app sliders and saved gains. Check the device volume before switching.
+The displayed rate is the physical device’s nominal rate. A relay uses
+44.1 kHz for a 44.1 kHz device and requests 48 kHz otherwise.
+
 ## The menu bar icon does not appear
 
 1. Confirm SpeakerRouter is running in Activity Monitor.

@@ -156,6 +156,7 @@ small b { padding-inline: 6px }
 #devices [aria-pressed=false] svg:first-child { color: var(--muted) }
 #devices [aria-pressed=false] svg:last-child { visibility: hidden }
 .apps-title { border-top: 1px solid var(--line); height: 36px; padding-top: 8px }
+#direct-note { height: 111px; padding: 22px 20px; color: var(--muted); font-size: 13px; line-height: 1.8 }
 .app { display: grid; grid-template-columns: 25px 21% 1fr 50px 28px 28px; gap: 4px; margin: 0 12px 0 20px; height: 37px }
 .app output { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; margin-right: 3px }
 .app-icon { display: block; width: 22px; height: 22px; box-shadow: 0 1px 3px #0002; border-radius: 25%; position: relative }
@@ -361,8 +362,8 @@ li::before {
 }
 .terminal { border-radius: 16px; margin: 18px 0; color: #edf5ff; background: #131e30; overflow: hidden; box-shadow: 0 6px 20px #051a4012 }
 .terminal > div { display: flex; justify-content: space-between; align-items: center; color: #b5c8df; padding: 0 22px; font-size: 14px; border-bottom: 1px solid #ffffff17 }
-#copy { color: white; height: 46px; display: flex; gap: 7px; align-items: center }
-#copy:hover { color: #9bcfff }
+.copy-command { color: white; height: 46px; display: flex; gap: 7px; align-items: center }
+.copy-command:hover { color: #9bcfff }
 pre { overflow-x: auto; padding: 20px 22px; margin: 0; font-size: 14px; line-height: 2 }
 code { font-family: "SF Mono", Menlo, monospace }
 p code { font-size: .9em; overflow-wrap: anywhere }

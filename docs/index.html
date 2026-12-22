@@ -6,8 +6,8 @@
   <title>SpeakerRouter — 在 Mac 上用音量键控制 HDMI 显示器</title>
   <meta name="description" content="开源的 macOS 菜单栏音频工具。用键盘控制 HDMI 和 DisplayPort 输出音量，为每个应用单独调音，按优先级自动切换输出设备。">
   <link rel="icon" href="icon.webp">
-  <link rel="stylesheet" href="style.css">
-  <script src="site.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=0.8.0">
+  <script src="site.js?v=0.8.0" defer></script>
 </head>
 <body id="top">
   <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -59,10 +59,10 @@
         <h1>接上 HDMI，<br><span>音量键照常用。</span></h1>
         <p>用 Mac 键盘调节 HDMI 和 DisplayPort 的输出音量。<br>还能为每个应用单独调音，自动切换耳机和扬声器。</p>
         <div class="actions">
-          <a class="button primary" data-dmg href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.7.0/SpeakerRouter-0.7.0.dmg"><svg><use href="#apple"/></svg>下载 macOS 版</a>
+          <a class="button primary" data-dmg href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.8.0/SpeakerRouter-0.8.0.dmg"><svg><use href="#apple"/></svg>下载 macOS 版</a>
           <a class="button" href="https://github.com/liubaoyua/SpeakerRouter-macOS"><svg><use href="#github"/></svg>查看源代码</a>
         </div>
-        <small><a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.7.0">v0.7.0</a> <b>·</b> macOS 14+ <b>·</b> Apple Silicon / Intel <b>·</b> 免费开源</small>
+        <small><a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.8.0">v0.8.0</a> <b>·</b> macOS 14+ <b>·</b> Apple Silicon / Intel <b>·</b> 免费开源</small>
         <a class="install-link" href="#install">尚未通过 Apple 公证，查看安装指南 <svg><use href="#arrow"/></svg></a>
       </div>
 
@@ -71,7 +71,7 @@
           <div class="current">
             <svg class="ribbon" viewBox="0 0 184 64" preserveAspectRatio="none" aria-hidden="true"></svg>
             <div class="disc"><svg><use href="#monitor"/></svg></div>
-            <div aria-live="polite">当前输出 · <span id="mode">自动路由</span><strong id="output">HDMI 显示器</strong></div>
+            <div aria-live="polite"><span id="route">中转 · 48 kHz</span> · <span id="mode">自动路由</span><strong id="output">HDMI 显示器</strong></div>
           </div>
           <div class="master">
             <button aria-label="输出静音" aria-pressed="false"><svg><use href="#sound"/></svg></button>
@@ -82,9 +82,10 @@
           <div id="devices"></div>
           <div class="row-title apps-title">应用音量</div>
           <div id="apps"></div>
+          <div id="direct-note" hidden>原生直通时无法调整应用音量。<br>切回 HDMI 显示器试试。</div>
           <div class="bar">
             <svg><use href="#lines"/></svg> SpeakerRouter
-            <span>互动演示</span>
+            <span>演示 · 优先直通已开启</span>
             <button id="restart" title="重置演示" aria-label="重置演示"><svg><use href="#reset"/></svg></button>
           </div>
         </div>
@@ -114,7 +115,7 @@
           <svg><use href="#laptop"/></svg><i></i><svg><use href="#buds"/></svg><i></i><svg><use href="#monitor"/></svg>
         </div>
         <h3>自动切换，记住音量</h3>
-        <p>按你的优先级选择在线设备，切换时恢复各自的音量。想固定用显示器播放？点一下就能锁定。</p>
+        <p>开启「优先使用原生直通」，耳机能用系统调音就直接播放。切回无法调音的 HDMI 显示器，自动恢复中转和应用音量。</p>
       </article>
       <article>
         <div class="art pause" aria-hidden="true">
@@ -148,16 +149,16 @@
     <p>需要 macOS 14 或更高版本。安装虚拟音频驱动时需要管理员授权，建议先结束通话和录音。</p>
     <ol>
       <li><h3>下载并拖入「应用程序」</h3>
-        <p><a data-dmg href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.7.0/SpeakerRouter-0.7.0.dmg">下载 DMG</a>，按下方说明核对文件。双击打开磁盘映像，把左侧的 SpeakerRouter 拖到右侧 Applications 文件夹。复制完成后，在访达侧边栏推出磁盘映像。</p>
+        <p><a data-dmg href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.8.0/SpeakerRouter-0.8.0.dmg">下载 DMG</a>，按下方说明核对文件。双击打开磁盘映像，把左侧的 SpeakerRouter 拖到右侧 Applications 文件夹。复制完成后，在访达侧边栏推出磁盘映像。</p>
         <div class="dmg-art" role="img" aria-label="拖拽安装示意图。将左边的 SpeakerRouter 拖进右边的应用程序文件夹。">
           <div><img src="icon.webp" alt="" loading="lazy">SpeakerRouter</div>
           <div><svg viewBox="0 0 100 100"><path d="M4 26Q4 20 11 20H36L46 28H89Q96 28 96 35V76Q96 82 90 82H10Q4 82 4 76Z" fill="#359fe9"/><rect x="8" y="32" width="84" height="41" rx="4" fill="#fff"/><rect x="3" y="36" width="94" height="49" rx="6" fill="#73ceff"/><path d="M39 71 53 47M47 47 61 71M35 65H65" fill="none" stroke="#248bd1" stroke-width="4"/></svg>Applications</div>
         </div>
         <details id="checksum"><summary>如何核对 SHA256？</summary>
-          <p>从同一版本的 <a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.7.0">GitHub Release</a> 下载 <a id="sha" href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.7.0/SpeakerRouter-0.7.0.dmg.sha256">校验文件</a>。把两个原名文件放在「下载」文件夹，在「终端」中运行以下命令。</p>
+          <p>从同一版本的 <a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.8.0">GitHub Release</a> 下载 <a id="sha" href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/download/v0.8.0/SpeakerRouter-0.8.0.dmg.sha256">校验文件</a>。把两个原名文件放在「下载」文件夹，在「终端」中运行以下命令。</p>
           <div class="terminal">
-            <div>Terminal<button id="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span aria-live="polite">复制命令</span></button></div>
-            <pre><code>cd ~/Downloads &amp;&amp; shasum -a 256 -c SpeakerRouter-0.7.0.dmg.sha256</code></pre>
+            <div>Terminal<button class="copy-command"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span aria-live="polite">复制命令</span></button></div>
+            <pre><code id="verify-command">cd ~/Downloads &amp;&amp; shasum -a 256 -c SpeakerRouter-0.8.0.dmg.sha256</code></pre>
           </div>
           <p>看到对应 DMG 文件名和 <code>OK</code> 表示文件与发布的校验值一致。这不能验证开发者身份，也不能保证软件安全。如果校验失败，请停止安装，核对版本和文件名，再从本项目重新下载。</p>
         </details>
@@ -169,6 +170,14 @@
           <p>尝试打开后的一小时内，进入苹果菜单 → 系统设置 → 隐私与安全性（部分版本叫「隐私与安全」）。在「安全性」下找到 SpeakerRouter，点「仍要打开」。有些版本先显示「打开」。再次核对应用名称，按系统提示确认打开并验证身份。</p>
           <p>如果没有这个选项，尤其是单位管理的 Mac，请联系管理员或停止安装。无需关闭系统安全保护。参见 <a href="https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac">Apple 的单个应用例外说明</a>。</p>
         </details>
+        <details id="quarantine"><summary>用 xattr 检查下载隔离标记</summary>
+          <p>将应用复制到「应用程序」后，在终端运行下面的只读命令。它只检查下载标记，不会修改文件或放行应用。</p>
+          <div class="terminal">
+            <div>Terminal<button class="copy-command"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span aria-live="polite">复制命令</span></button></div>
+            <pre><code>xattr -p com.apple.quarantine /Applications/SpeakerRouter.app</code></pre>
+          </div>
+          <p>输出一串字符表示存在标记，下载的应用常见这种情况。出现 <code>No such xattr</code> 表示未找到该属性。两种结果都无法判断文件是否安全。若只提示无法验证开发者，核对来源和 SHA256 后，可按上方步骤在「隐私与安全性」中选择「仍要打开」。若提示已损坏或检测到恶意软件，请停止安装。</p>
+        </details>
         <details id="damaged"><summary>“App 已损坏，应该将它移到废纸篓”怎么办？</summary>
           <p>先停止打开，不要使用上面的例外流程。下载不完整、应用包损坏、签名失效或文件遭篡改都有可能。删除可疑副本，从本项目 Release 重新下载并核对 SHA256。如果数值一致仍报错，请停止安装，向项目反馈系统版本和提示原文。</p>
           <p>如果提示会损坏电脑、检测到恶意软件或系统自动移入废纸篓，请遵循系统提示，不要恢复运行。即使校验一致也不要放行。参见 <a href="https://support.apple.com/zh-cn/102445">Apple 对不同安全提醒的解释</a>。</p>
@@ -179,6 +188,7 @@
       </li>
       <li><h3>选中显示器，试试音量键</h3>
         <p>连接 HDMI 显示器，在面板的「输出设备」中点选它。用键盘音量键调节总音量。让音乐或浏览器播放声音，再拖动「应用音量」里的对应滑杆。点喇叭可静音，点回转箭头可恢复到 100%。</p>
+        <p>设置里的「优先使用原生直通」默认关闭。开启前先检查耳机自身音量。主面板会显示「原生直通」或「中转」，旁边的 kHz 是当前物理设备的标称采样率。需要独立调整应用音量时，可关闭优先直通。</p>
       </li>
     </ol>
     <a class="more" href="https://github.com/liubaoyua/SpeakerRouter-macOS#安装和使用">完整使用说明 <svg><use href="#arrow"/></svg></a>

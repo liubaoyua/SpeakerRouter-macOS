@@ -108,6 +108,11 @@ function connectVolume(row, item) {
 
 function selectDevice(device, automatic = false) {
   current = device
+  const direct = device.icon !== 'monitor'
+  $('#route').textContent = direct ? '原生直通 · 48 kHz' : '中转 · 48 kHz'
+  $('#apps').hidden = direct
+  $('#direct-note').hidden = !direct
+  $('.current .ribbon').style.visibility = direct ? 'hidden' : 'visible'
   $('#mode').textContent = automatic ? '自动路由' : '手动锁定'
   $('#auto').hidden = automatic
   $('#output').textContent = device.name
@@ -165,22 +170,24 @@ function resetDemo() {
 $('#restart').onclick = resetDemo
 resetDemo()
 
-let copyTimer
-$('#copy').onclick = async () => {
-  const label = $('#copy span')
-  const code = $('pre code')
-  try {
-    await navigator.clipboard.writeText(code.textContent)
-    label.textContent = '已复制'
-  } catch {
-    const range = document.createRange()
-    range.selectNodeContents(code)
-    getSelection().removeAllRanges()
-    getSelection().addRange(range)
-    label.textContent = '已选中，请手动复制'
+for (const button of document.querySelectorAll('.copy-command')) {
+  let copyTimer
+  button.onclick = async () => {
+    const label = button.querySelector('span')
+    const code = button.closest('.terminal').querySelector('code')
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      label.textContent = '已复制'
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+      label.textContent = '已选中，请手动复制'
+    }
+    clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => { label.textContent = '复制命令' }, 2400)
   }
-  clearTimeout(copyTimer)
-  copyTimer = setTimeout(() => { label.textContent = '复制命令' }, 2400)
 }
 
 // Keep the static links usable without JavaScript or when GitHub rate-limits
@@ -202,7 +209,7 @@ async function latestRelease() {
   document.querySelectorAll('[data-release]').forEach(a => { a.href = `${releases}/tag/${tag}` })
   $('small [data-release]').textContent = tag
   $('#sha').href = url + '.sha256'
-  $('pre code').textContent = `cd ~/Downloads && shasum -a 256 -c ${name}.sha256`
+  $('#verify-command').textContent = `cd ~/Downloads && shasum -a 256 -c ${name}.sha256`
 }
 
 if (location.protocol === 'https:') latestRelease().catch(() => {})

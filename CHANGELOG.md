@@ -4,6 +4,12 @@ All notable changes are documented in this file.
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-22
+
+- 新增「优先使用原生直通」，默认关闭。开启后，支持系统调音的设备直接播放，无法调音的 HDMI 显示器等设备继续中转。
+- 主面板显示实际路径和物理设备的标称采样率。直通时保留设备音量，暂停应用独立调音、放大、静音和声波显示。切回中转后恢复已保存的应用设置。
+- 中转按设备匹配 44.1 或 48 kHz。其他或未知采样率请求 48 kHz，格式转换依赖系统 AUHAL。
+
 ## 0.7.0 - 2026-12-20
 
 - Publish the first ad-hoc signed universal DMG and a Chinese installation guide.

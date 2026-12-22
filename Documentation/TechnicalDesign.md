@@ -46,13 +46,21 @@ The driver is installed under `/Library/Audio/Plug-Ins/HAL`. Local builds are
 universal (`arm64` and `x86_64`) and ad-hoc signed. Release DMGs also use ad-hoc
 signing. They have no Developer ID signature or Apple notarization.
 
+### Native output
+
+With native output preferred, a readable and writable main volume control
+(including Core Audio virtual main volume) selects the physical device directly.
+This stops the relay and guard and detaches the app volume controller. Hardware
+volume is independent of saved relay gain. The panel reports the physical nominal
+rate for both paths.
+
 ### AudioRelayEngine
 
 Creates the shared transport, attaches it to the virtual driver, and owns one
 AUHAL audio unit for the physical-device output. The app has no input audio unit
 or input device callback. Both the driver's writer and the app's physical-output
 callback perform no allocation, file IO, logging, locks, or UI work. The app
-requests 48 kHz from the virtual device; the relay format is interleaved stereo
+requests 44.1 kHz for a 44.1 kHz destination and 48 kHz otherwise; the relay format is interleaved stereo
 32-bit float, and output AUHAL negotiates that client format with each selected
 device. Explicit sample-rate conversion outside AUHAL is not yet implemented.
 
