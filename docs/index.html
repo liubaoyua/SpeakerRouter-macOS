@@ -170,17 +170,16 @@
           <p>尝试打开后的一小时内，进入苹果菜单 → 系统设置 → 隐私与安全性（部分版本叫「隐私与安全」）。在「安全性」下找到 SpeakerRouter，点「仍要打开」。有些版本先显示「打开」。再次核对应用名称，按系统提示确认打开并验证身份。</p>
           <p>如果没有这个选项，尤其是单位管理的 Mac，请联系管理员或停止安装。无需关闭系统安全保护。参见 <a href="https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac">Apple 的单个应用例外说明</a>。</p>
         </details>
-        <details id="quarantine"><summary>用 xattr 检查下载隔离标记</summary>
-          <p>将应用复制到「应用程序」后，在终端运行下面的只读命令。它只检查下载标记，不会修改文件或放行应用。</p>
+        <details id="damaged"><summary>提示「App 已损坏，无法打开」？用 xattr 移除隔离属性</summary>
+          <p><strong>先看清警告。</strong>如果提示「会损坏你的电脑」、检测到恶意软件，或系统已自动将应用移入废纸篓，请停止安装，不要执行下方命令。参见 <a href="https://support.apple.com/zh-cn/102445">Apple 对不同安全提醒的解释</a>。</p>
+          <p>如果仅提示「已损坏」，请先从<a data-release href="https://github.com/liubaoyua/SpeakerRouter-macOS/releases/tag/v0.8.0">本项目 GitHub Release</a> 重新下载，按上方步骤核对 DMG 的 SHA256。校验通过后，将新副本拖入「应用程序」并重试。</p>
+          <p id="quarantine">仍然报错时，只有在你信任该副本并愿意承担跳过下载隔离检查的风险时，才打开「终端」，复制以下两行一起运行。第一行验证应用签名完整性，成功后第二行才会移除 SpeakerRouter 及其包内文件的隔离属性。临时签名不能证明开发者身份。</p>
           <div class="terminal">
             <div>Terminal<button class="copy-command"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span aria-live="polite">复制命令</span></button></div>
-            <pre><code>xattr -p com.apple.quarantine /Applications/SpeakerRouter.app</code></pre>
+            <pre><code>codesign --verify --deep --strict /Applications/SpeakerRouter.app &amp;&amp;
+xattr -dr com.apple.quarantine /Applications/SpeakerRouter.app</code></pre>
           </div>
-          <p>输出一串字符表示存在标记，下载的应用常见这种情况。出现 <code>No such xattr</code> 表示未找到该属性。两种结果都无法判断文件是否安全。若只提示无法验证开发者，核对来源和 SHA256 后，可按上方步骤在「隐私与安全性」中选择「仍要打开」。若提示已损坏或检测到恶意软件，请停止安装。</p>
-        </details>
-        <details id="damaged"><summary>“App 已损坏，应该将它移到废纸篓”怎么办？</summary>
-          <p>先停止打开，不要使用上面的例外流程。下载不完整、应用包损坏、签名失效或文件遭篡改都有可能。删除可疑副本，从本项目 Release 重新下载并核对 SHA256。如果数值一致仍报错，请停止安装，向项目反馈系统版本和提示原文。</p>
-          <p>如果提示会损坏电脑、检测到恶意软件或系统自动移入废纸篓，请遵循系统提示，不要恢复运行。即使校验一致也不要放行。参见 <a href="https://support.apple.com/zh-cn/102445">Apple 对不同安全提醒的解释</a>。</p>
+          <p>命令成功后，从「应用程序」重新打开 SpeakerRouter。移除隔离属性无法修复实际损坏的文件。如果校验失败、命令报错或仍打不开，请停止安装，向项目反馈 macOS 版本和错误原文。</p>
         </details>
       </li>
       <li><h3>在菜单栏安装驱动</h3>
