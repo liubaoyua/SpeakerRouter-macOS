@@ -65,7 +65,9 @@ public final class AudioRelayEngine: @unchecked Sendable {
     stop()
 
     do {
-      try setNominalSampleRate(sampleRate, of: virtualDeviceID)
+      if CoreAudioSystemController().nominalRate(of: virtualDeviceID) != sampleRate {
+        try setNominalSampleRate(sampleRate, of: virtualDeviceID)
+      }
 
       guard
         let transport = SRSharedAudioTransportCreate(
@@ -207,11 +209,7 @@ public final class AudioRelayEngine: @unchecked Sendable {
     for deviceID: AudioObjectID,
     relaySampleRate: Double
   ) -> UInt32 {
-    let physicalSampleRate = doubleProperty(
-      kAudioDevicePropertyNominalSampleRate,
-      of: deviceID,
-      scope: kAudioObjectPropertyScopeGlobal
-    ) ?? relaySampleRate
+    let physicalSampleRate = CoreAudioSystemController().nominalRate(of: deviceID) ?? relaySampleRate
     let deviceLatency = uint32Property(
       kAudioDevicePropertyLatency,
       of: deviceID,
@@ -280,30 +278,6 @@ public final class AudioRelayEngine: @unchecked Sendable {
     guard AudioObjectHasProperty(objectID, &address) else { return nil }
     var value: UInt32 = 0
     var size = UInt32(MemoryLayout<UInt32>.size)
-    guard AudioObjectGetPropertyData(
-      objectID,
-      &address,
-      0,
-      nil,
-      &size,
-      &value
-    ) == noErr else { return nil }
-    return value
-  }
-
-  private func doubleProperty(
-    _ selector: AudioObjectPropertySelector,
-    of objectID: AudioObjectID,
-    scope: AudioObjectPropertyScope
-  ) -> Double? {
-    var address = AudioObjectPropertyAddress(
-      mSelector: selector,
-      mScope: scope,
-      mElement: kAudioObjectPropertyElementMain
-    )
-    guard AudioObjectHasProperty(objectID, &address) else { return nil }
-    var value = 0.0
-    var size = UInt32(MemoryLayout<Double>.size)
     guard AudioObjectGetPropertyData(
       objectID,
       &address,

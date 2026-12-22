@@ -1,3 +1,4 @@
+import AudioToolbox
 import CoreAudio
 import Foundation
 
@@ -83,10 +84,46 @@ public struct CoreAudioSystemController: Sendable {
     }
   }
 
-  public func outputVolume(of deviceID: AudioObjectID) -> Float? {
+  public func nominalRate(of objectID: AudioObjectID) -> Double? {
+    var address = AudioObjectPropertyAddress(
+      mSelector: kAudioDevicePropertyNominalSampleRate,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    guard AudioObjectHasProperty(objectID, &address) else { return nil }
+    var value = 0.0
+    var size = UInt32(MemoryLayout<Double>.size)
+    guard AudioObjectGetPropertyData(
+      objectID,
+      &address,
+      0,
+      nil,
+      &size,
+      &value
+    ) == noErr else { return nil }
+    return value
+  }
+
+  // Some devices expose per-channel controls through Core Audio's virtual main volume.
+  public func writableVolumeSelector(of deviceID: AudioObjectID) -> AudioObjectPropertySelector? {
+    for selector in [kAudioDevicePropertyVolumeScalar, kAudioHardwareServiceDeviceProperty_VirtualMainVolume] {
+      var address = AudioObjectPropertyAddress(
+        mSelector: selector, mScope: kAudioDevicePropertyScopeOutput,
+        mElement: kAudioObjectPropertyElementMain)
+      var writable = DarwinBoolean(false)
+      if AudioObjectIsPropertySettable(deviceID, &address, &writable) == noErr,
+        writable.boolValue, outputVolume(of: deviceID, selector: selector)?.isFinite == true
+      {
+        return selector
+      }
+    }
+    return nil
+  }
+
+  public func outputVolume(of deviceID: AudioObjectID, selector: AudioObjectPropertySelector = kAudioDevicePropertyVolumeScalar) -> Float? {
     floatProperty(
       objectID: deviceID,
-      selector: kAudioDevicePropertyVolumeScalar,
+      selector: selector,
       scope: kAudioDevicePropertyScopeOutput
     )
   }
@@ -99,11 +136,11 @@ public struct CoreAudioSystemController: Sendable {
     ) != 0
   }
 
-  public func setOutputVolume(_ volume: Float, of deviceID: AudioObjectID) throws {
+  public func setOutputVolume(_ volume: Float, of deviceID: AudioObjectID, selector: AudioObjectPropertySelector = kAudioDevicePropertyVolumeScalar) throws {
     var clamped = min(max(volume, 0), 1)
     try setDeviceProperty(
       objectID: deviceID,
-      selector: kAudioDevicePropertyVolumeScalar,
+      selector: selector,
       scope: kAudioDevicePropertyScopeOutput,
       value: &clamped,
       operation: "Set output volume"

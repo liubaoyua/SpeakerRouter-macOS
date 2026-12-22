@@ -100,7 +100,14 @@ struct RouterMenuView: View {
           }
         }
         rule.padding(.horizontal, 8)
-        AppVolumeSection(controller: model.appVolumes, style: style)
+        if model.activeRoute?.isDirect == true {
+          Label("原生直通时无法调整应用音量", systemImage: "info.circle")
+            .font(.system(size: 12))
+            .foregroundStyle(style.muted)
+            .padding(8)
+        } else {
+          AppVolumeSection(controller: model.appVolumes, style: style)
+        }
       }
       .padding(.horizontal, 12)
       .padding(.top, 3)
@@ -124,7 +131,14 @@ struct RouterMenuView: View {
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 3) {
           HStack(spacing: 5) {
-            Text(isRouting ? "当前输出" : "音频输出")
+            if isRouting, let route = model.activeRoute {
+              Text(route.isDirect ? "原生直通" : "中转")
+                .foregroundStyle(style.accent)
+              Text("·").accessibilityHidden(true)
+              Text(route.rateLabel)
+            } else {
+              Text("音频输出")
+            }
             Text("·").accessibilityHidden(true)
             Text(model.manualLockedUID == nil ? "自动路由" : "手动锁定")
           }
@@ -139,7 +153,7 @@ struct RouterMenuView: View {
         Spacer(minLength: 0)
           .frame(height: 46)
           .background(alignment: .trailing) {
-            if isRouting {
+            if isRouting, model.activeRoute?.isDirect == false {
               SoundRibbon(style: style, controller: model.soundRibbon)
                 .allowsHitTesting(false)
                 .frame(maxWidth: 184)
@@ -322,6 +336,22 @@ struct RouterMenuView: View {
           .controlSize(.small)
         }
 
+        VStack(alignment: .leading, spacing: 4) {
+          Toggle(isOn: Binding(
+            get: { model.preferDirect },
+            set: { model.setPreferDirect($0) }
+          )) {
+            Text("优先使用原生直通").frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .toggleStyle(.switch)
+          .controlSize(.small)
+          .disabled(model.driverState.isChanging)
+          Text("支持系统调音的设备优先直通，其余设备使用中转。仅中转时可调整应用音量。")
+            .font(.system(size: 11.5))
+            .foregroundStyle(style.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
         rule
         VStack(alignment: .leading, spacing: 8) {
           Text("设备顺序与音量")
@@ -430,13 +460,14 @@ struct RouterMenuView: View {
   }
 
   private func deviceVolume(_ row: RoutableOutputDevice, isMaster: Bool = false) -> some View {
-    let percent = Int((row.preference.volume * 100).rounded())
+    let volume = (row.id == model.activeOutputUID ? model.directVolume : nil) ?? row.preference.volume
+    let percent = Int((volume * 100).rounded())
     return HStack(spacing: 7) {
       RouterPanelIcon.volume.view(size: isMaster ? 18 : 15)
         .foregroundStyle(style.muted)
       RouterVolumeSlider(
         value: Binding(
-          get: { row.preference.volume },
+          get: { volume },
           set: { model.setVolume($0, for: row.id) }
         ),
         kind: isMaster ? .master : .device,

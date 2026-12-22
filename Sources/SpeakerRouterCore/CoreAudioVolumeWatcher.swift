@@ -32,6 +32,7 @@ public final class CoreAudioVolumeWatcher: @unchecked Sendable {
   private var deviceID: AudioObjectID?
   private var listener: AudioObjectPropertyListenerBlock?
   private var handler: Handler?
+  private var volumeSelector = kAudioDevicePropertyVolumeScalar
 
   public init(systemController: CoreAudioSystemController = CoreAudioSystemController()) {
     self.systemController = systemController
@@ -41,13 +42,17 @@ public final class CoreAudioVolumeWatcher: @unchecked Sendable {
     stop()
   }
 
-  public func start(deviceID: AudioObjectID, handler: @escaping Handler) throws {
+  public func start(
+    deviceID: AudioObjectID,
+    volumeSelector: AudioObjectPropertySelector = kAudioDevicePropertyVolumeScalar,
+    handler: @escaping Handler
+  ) throws {
     stop()
 
     let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
       self?.publishLevel()
     }
-    let addresses = propertyAddresses()
+    let addresses = propertyAddresses(volumeSelector)
     for var address in addresses {
       let status = AudioObjectAddPropertyListenerBlock(
         deviceID,
@@ -70,6 +75,7 @@ public final class CoreAudioVolumeWatcher: @unchecked Sendable {
 
     stateLock.lock()
     self.deviceID = deviceID
+    self.volumeSelector = volumeSelector
     self.listener = block
     self.handler = handler
     stateLock.unlock()
@@ -80,13 +86,14 @@ public final class CoreAudioVolumeWatcher: @unchecked Sendable {
     stateLock.lock()
     let deviceID = deviceID
     let listener = listener
+    let selector = volumeSelector
     self.deviceID = nil
     self.listener = nil
     handler = nil
     stateLock.unlock()
 
     guard let deviceID, let listener else { return }
-    for var address in propertyAddresses() {
+    for var address in propertyAddresses(selector) {
       AudioObjectRemovePropertyListenerBlock(
         deviceID,
         &address,
@@ -100,18 +107,20 @@ public final class CoreAudioVolumeWatcher: @unchecked Sendable {
     stateLock.lock()
     let deviceID = deviceID
     let handler = handler
+    let selector = volumeSelector
     stateLock.unlock()
     guard let deviceID, let handler else { return }
 
-    let volume = systemController.outputVolume(of: deviceID) ?? 0.3
+    guard let volume = systemController.outputVolume(of: deviceID, selector: selector),
+      volume.isFinite else { return }
     let muted = systemController.outputMute(of: deviceID)
     handler(OutputLevel(volume: volume, isMuted: muted))
   }
 
-  private func propertyAddresses() -> [AudioObjectPropertyAddress] {
+  private func propertyAddresses(_ selector: AudioObjectPropertySelector) -> [AudioObjectPropertyAddress] {
     [
       AudioObjectPropertyAddress(
-        mSelector: kAudioDevicePropertyVolumeScalar,
+        mSelector: selector,
         mScope: kAudioDevicePropertyScopeOutput,
         mElement: kAudioObjectPropertyElementMain
       ),

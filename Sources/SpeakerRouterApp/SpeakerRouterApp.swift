@@ -132,10 +132,23 @@ final class RouterViewModel: ObservableObject {
   private var virtualDeviceID: AudioObjectID? {
     didSet { appVolumes.attach(virtualDeviceID) }
   }
-  private var activePhysicalDeviceUID: String?
+  @Published private(set) var preferDirect = UserDefaults.standard.bool(forKey: "preferDirect")
+  @Published private(set) var activeRoute: OutputRoute?
+  @Published private(set) var directVolume: Double?
+  private var pollDirectVolume = false
+  private var directSelector: AudioObjectPropertySelector?
+  private var activePhysicalDeviceUID: String? {
+    didSet {
+      if activePhysicalDeviceUID == nil {
+        activeRoute = nil
+        directVolume = nil
+        directSelector = nil
+      }
+    }
+  }
 
   var activeOutputUID: String? {
-    relayEngine?.isRunning == true ? activePhysicalDeviceUID : nil
+    activeRoute == nil ? nil : activePhysicalDeviceUID
   }
 
   init() {
@@ -204,7 +217,31 @@ final class RouterViewModel: ObservableObject {
     reconcileAudioRoute()
   }
 
+  func setPreferDirect(_ enabled: Bool) {
+    preferDirect = enabled
+    UserDefaults.standard.set(enabled, forKey: "preferDirect")
+    failedRouteAttempt = nil
+    lastError = nil
+    reconcileAudioRoute()
+  }
+
+  private func syncDirectVolume() {
+    guard let route = activeRoute, route.isDirect, let directSelector,
+      let value = systemController.outputVolume(of: route.deviceID, selector: directSelector),
+      value.isFinite, directVolume != Double(value) else { return }
+    directVolume = Double(value)
+  }
+
   func setVolume(_ volume: Double, for uid: String) {
+    if uid == activeOutputUID, let route = activeRoute, route.isDirect, let directSelector {
+      do {
+        try systemController.setOutputVolume(Float(volume), of: route.deviceID, selector: directSelector)
+        directVolume = volume
+      } catch {
+        lastError = String(describing: error)
+      }
+      return
+    }
     state.setVolume(volume, for: uid)
     persistAndPublish()
     guard uid == selectedUID else { return }
@@ -290,7 +327,7 @@ final class RouterViewModel: ObservableObject {
         airPodsRouteRecovery.outputDisappeared(at: ProcessInfo.processInfo.systemUptime)
         cancelAirPodsPauseRetry()
       }
-      if relayEngine?.isRunning == true,
+      if activeOutputUID != nil,
         DeviceDisconnectBehavior.shouldPauseMedia(
           activeDeviceUID: activePhysicalDeviceUID,
           previousDevices: liveDevices,
@@ -312,10 +349,10 @@ final class RouterViewModel: ObservableObject {
       }
       if let missingAirPods,
         activePhysicalDeviceUID == missingAirPods.uid,
-        relayEngine?.isRunning == true
+        activeOutputUID != nil
       {
         let shouldResume = resumeAfterAirPodsRecovery
-        airPodsRecoveryLogger.notice("AirPods audio output returned and relay is running")
+        airPodsRecoveryLogger.notice("AirPods audio output returned and route is active")
         self.missingAirPods = nil
         resumeAfterAirPodsRecovery = false
         airPodsRouteRecovery.cancel()
@@ -339,7 +376,60 @@ final class RouterViewModel: ObservableObject {
 
   private func reconcileAudioRoute() {
     guard !driverState.isChanging else { return }
+    let destination = liveDevices.first { $0.uid == selectedUID }
+    let selector = preferDirect ? destination.flatMap {
+      systemController.writableVolumeSelector(of: $0.objectID)
+    } : nil
+    let proposed = destination.map {
+      OutputRoute(deviceID: $0.objectID, physicalRate: systemController.nominalRate(of: $0.objectID),
+        preferDirect: preferDirect, canSetVolume: selector != nil)
+    }
+    if let destination, let proposed, proposed.isDirect, let selector {
+      let attempt = "direct:\(destination.objectID):\(destination.uid)"
+      guard failedRouteAttempt != attempt else { return }
+      do {
+        if try systemController.defaultOutputDeviceID() != destination.objectID
+          || systemController.defaultSystemOutputDeviceID() != destination.objectID {
+          try systemController.setDefaultOutputs(to: destination.objectID)
+        }
+        if activeRoute != proposed || activePhysicalDeviceUID != destination.uid
+          || directSelector != selector {
+          guardCoordinator.stopCleanly()
+          volumeWatcher.stop()
+          relayEngine?.stop()
+          resetRelayHealthTracking()
+          virtualDeviceID = nil
+          activePhysicalDeviceUID = destination.uid
+          activeRoute = proposed
+          directSelector = selector
+          directVolume = nil
+          syncDirectVolume()
+          do {
+            try volumeWatcher.start(deviceID: destination.objectID, volumeSelector: selector) {
+              [weak self] _ in
+              Task { @MainActor in self?.syncDirectVolume() }
+            }
+            pollDirectVolume = false
+          } catch {
+            // Some devices allow volume writes but lack volume or mute notifications.
+            pollDirectVolume = true
+          }
+          startAirPodsWearMonitoring(for: destination)
+          state.lastUsablePhysicalDeviceUID = destination.uid
+          persistAndPublish()
+        }
+        failedRouteAttempt = nil
+        routeStatus = "原生直通 · \(destination.name)"
+      } catch {
+        failedRouteAttempt = attempt
+        tearDownStalledRelay()
+        routeStatus = "原生直通启动失败"
+        lastError = String(describing: error)
+      }
+      return
+    }
     guard let relayEngine else {
+      tearDownStalledRelay()
       routeStatus = "实时音频引擎初始化失败"
       return
     }
@@ -374,7 +464,7 @@ final class RouterViewModel: ObservableObject {
         return
       }
       guard let selectedUID,
-        let destination = liveDevices.first(where: { $0.uid == selectedUID })
+        let destination, let proposed
       else {
         volumeWatcher.stop()
         guardCoordinator.stopCleanly()
@@ -388,13 +478,15 @@ final class RouterViewModel: ObservableObject {
         return
       }
 
-      routeAttempt = "\(virtualID):\(selectedUID)"
+      routeAttempt = "\(virtualID):\(selectedUID):\(proposed.deviceID):\(proposed.relayRate)"
       guard failedRouteAttempt != routeAttempt else {
         routeStatus = "音频路由启动失败，等待设备变化或手动重试"
         return
       }
 
-      if activePhysicalDeviceUID != selectedUID || !relayEngine.isRunning {
+      if activePhysicalDeviceUID != selectedUID || !relayEngine.isRunning
+        || activeRoute != proposed || virtualDeviceID != virtualID {
+        volumeWatcher.stop()
         let previousDefault = try systemController.defaultOutputDeviceID()
         if previousDefault != virtualID,
           let previousUID = systemController.deviceUID(for: previousDefault),
@@ -407,14 +499,18 @@ final class RouterViewModel: ObservableObject {
         try systemController.setOutputVolume(Float(volumeScalar), of: virtualID)
         try systemController.setOutputMute(false, of: virtualID)
         try relayEngine.start(
-            virtualDeviceID: virtualID,
+          virtualDeviceID: virtualID,
           destinationDeviceID: destination.objectID,
+          sampleRate: proposed.relayRate,
           gain: VolumeCurve.gain(for: volumeScalar)
         )
         try systemController.setDefaultOutputs(to: virtualID)
         resetRelayHealthTracking(baseline: relayEngine.statistics())
         state.lastUsablePhysicalDeviceUID = selectedUID
         activePhysicalDeviceUID = selectedUID
+        activeRoute = proposed
+        directSelector = nil
+        directVolume = nil
         virtualDeviceID = virtualID
         startAirPodsWearMonitoring(for: destination)
         failedRouteAttempt = nil
@@ -422,7 +518,9 @@ final class RouterViewModel: ObservableObject {
 
         try volumeWatcher.start(deviceID: virtualID) { [weak self] level in
           Task { @MainActor in
-            self?.virtualOutputLevelChanged(level)
+            guard let self, self.virtualDeviceID == virtualID,
+              self.activeOutputUID == selectedUID else { return }
+            self.virtualOutputLevelChanged(level)
           }
         }
         let guardRunning = try guardCoordinator.startOrUpdate(
@@ -572,7 +670,7 @@ final class RouterViewModel: ObservableObject {
     startDeviceWatcher()
     applyDeviceSnapshot(.success(snapshot))
 
-    guard expectsInstalledDriver else { return }
+    guard expectsInstalledDriver, activeRoute?.isDirect != true else { return }
     guard let relayEngine, relayEngine.isRunning,
       let virtualDeviceID,
       try systemController.defaultOutputDeviceID() == virtualDeviceID
@@ -580,11 +678,13 @@ final class RouterViewModel: ObservableObject {
       throw DriverRecoveryError(underlyingDescription: lastError ?? "音频链路启动失败")
     }
 
+    let checkedRoute = activeRoute
     let baseline = relayEngine.statistics()
     try await Task.sleep(for: .milliseconds(750))
+    guard activeRoute == checkedRoute, self.virtualDeviceID == virtualDeviceID else { return }
     let current = relayEngine.statistics()
     guard current.renderCallbackAdvanced(since: baseline) else {
-      failedRouteAttempt = "\(virtualDeviceID):\(selectedUID ?? "")"
+      failedRouteAttempt = "\(virtualDeviceID):\(selectedUID ?? ""):\(activeRoute?.deviceID ?? 0):\(activeRoute?.relayRate ?? 0)"
       tearDownStalledRelay()
       throw DriverRecoveryError(
         underlyingDescription: RelayRenderCallbackStalledError().localizedDescription
@@ -612,6 +712,7 @@ final class RouterViewModel: ObservableObject {
 
   @objc private func relayHealthTimerFired() {
     checkMissingAirPodsRecovery()
+    if pollDirectVolume { syncDirectVolume() }
     guard !driverState.isChanging, !routeRecoveryInProgress,
       let relayEngine, relayEngine.isRunning
     else {
@@ -728,7 +829,7 @@ final class RouterViewModel: ObservableObject {
       // Play is deferred until the physical AirPods output is actually restored.
       return
     }
-    guard let relayEngine, relayEngine.isRunning,
+    guard activeOutputUID != nil,
       let activePhysicalDeviceUID,
       liveDevices.contains(where: {
         $0.uid == activePhysicalDeviceUID
@@ -743,11 +844,9 @@ final class RouterViewModel: ObservableObject {
     switch action {
     case .requestPause:
       let now = Date.timeIntervalSinceReferenceDate
-      let current = relayEngine.statistics()
-      recentAudioActivity.observe(
-        writtenFrames: current.writtenFrames,
-        at: now
-      )
+      if let relayEngine, relayEngine.isRunning {
+        recentAudioActivity.observe(writtenFrames: relayEngine.statistics().writtenFrames, at: now)
+      }
       let fallbackHasRecentAudio = recentAudioActivity.hasRecentActivity(at: now)
       guard MediaPlaybackPauseDecision.shouldPause(
         adapterPlaying: mediaRemoteAdapter.isPlaying,
@@ -826,7 +925,7 @@ final class RouterViewModel: ObservableObject {
       try? await Task.sleep(for: .milliseconds(750))
       guard !Task.isCancelled, let self,
         self.airPodsWearBehavior.shouldRemainPausedAfterRemoval,
-        self.relayEngine?.isRunning == true
+        self.activeOutputUID != nil
       else {
         return
       }
@@ -844,7 +943,7 @@ final class RouterViewModel: ObservableObject {
     guard playing == true,
       airPodsWearBehavior.shouldRemainPausedAfterRemoval,
       airPodsPauseRetryTask == nil,
-      relayEngine?.isRunning == true
+      activeOutputUID != nil
     else {
       return
     }
